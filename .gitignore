@@ -1,6 +1,5 @@
 # Archivo de contexto de trabajo (no va al repo)
 CONTEXTO.md
-.claude/
 
 # Sistema
 .DS_Store
@@ -13,7 +12,6 @@ CONTEXTO.md
 build/
 .flutter-plugins
 .flutter-plugins-dependencies
-pubspec.lock
 
 # FVM (versión del SDK de Flutter pineada por proyecto)
 .fvm/flutter_sdk
