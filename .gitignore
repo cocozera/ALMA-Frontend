@@ -1,0 +1,37 @@
+# Archivo de contexto de trabajo (no va al repo)
+CONTEXTO.md
+.claude/
+
+# Sistema
+.DS_Store
+
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec.lock
+
+# FVM (versión del SDK de Flutter pineada por proyecto)
+.fvm/flutter_sdk
+
+# Android
+android/.gradle/
+android/local.properties
+android/key.properties
+*.keystore
+*.jks
+
+# iOS (fuera de alcance de la tesis, pero por si Flutter lo genera)
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+
+# IDE
+.idea/
+*.iml
+.vscode/
