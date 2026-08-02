@@ -40,6 +40,8 @@ class Identificacion {
     required this.droga,
     required this.dosis,
     required this.alertas,
+    this.textoOcr = '',
+    this.confianzaOcr = 0,
   });
 
   /// `false` si hubo alguna alerta de relectura.
@@ -51,6 +53,12 @@ class Identificacion {
 
   /// Mensajes de relectura para el usuario ("volve a intentar").
   final List<String> alertas;
+
+  /// Texto crudo completo que leyo el OCR (trazabilidad / diagnostico).
+  final String textoOcr;
+
+  /// Calidad de lectura de Tesseract, 0 a 100.
+  final double confianzaOcr;
 
   factory Identificacion.desdeJson(Map<String, dynamic> json) {
     Campo? campo(String clave) {
@@ -64,6 +72,8 @@ class Identificacion {
       droga: campo('droga'),
       dosis: campo('dosis'),
       alertas: (json['alertas'] as List<dynamic>).cast<String>(),
+      textoOcr: json['texto_ocr'] as String? ?? '',
+      confianzaOcr: (json['confianza_ocr'] as num?)?.toDouble() ?? 0,
     );
   }
 }

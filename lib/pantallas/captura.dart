@@ -1,5 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as img;
 
 import '../modelos/identificacion.dart';
 import '../servicios/api.dart';
@@ -22,6 +26,10 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
   CameraController? _camara;
   String? _error;
   bool _procesando = false;
+  // La camara frontal/webcam entrega la imagen espejada; hay que corregirla.
+  bool _debeDesespejar = false;
+  // Foto tomada: mientras se procesa se muestra congelada en vez del video.
+  Uint8List? _fotoCapturada;
 
   @override
   void initState() {
@@ -36,8 +44,18 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
         setState(() => _error = 'No se encontro ninguna camara en el dispositivo.');
         return;
       }
+      // Para escanear conviene la camara trasera; si no hay (ej. webcam), la primera.
+      final elegida = camaras.firstWhere(
+        (c) => c.lensDirection == CameraLensDirection.back,
+        orElse: () => camaras.first,
+      );
+      // En web la webcam viene espejada (aunque se reporte como "external"): se
+      // corrige salvo que sea trasera. En movil, solo la frontal.
+      _debeDesespejar = kIsWeb
+          ? elegida.lensDirection != CameraLensDirection.back
+          : elegida.lensDirection == CameraLensDirection.front;
       final controlador = CameraController(
-        camaras.first,
+        elegida,
         ResolutionPreset.medium,
         enableAudio: false,
       );
@@ -58,11 +76,22 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     setState(() => _procesando = true);
     try {
       final foto = await camara.takePicture();
-      final bytes = await foto.readAsBytes();
+      var bytes = await foto.readAsBytes();
+      var nombre = foto.name.isNotEmpty ? foto.name : 'captura.jpg';
+      var tipo = foto.mimeType ?? 'image/jpeg';
+      if (_debeDesespejar) {
+        // La webcam/camara frontal espeja la imagen: el texto queda al reves y el
+        // OCR no puede leerlo. Se des-espeja antes de enviar (el preview queda igual).
+        bytes = _desespejar(bytes);
+        nombre = 'captura.jpg';
+        tipo = 'image/jpeg';
+      }
+      // Congela la imagen (ya corregida) mientras el backend la procesa.
+      if (mounted) setState(() => _fotoCapturada = bytes);
       final Identificacion resultado = await _api.identificar(
         bytes,
-        nombreArchivo: foto.name.isNotEmpty ? foto.name : 'captura.jpg',
-        tipo: foto.mimeType ?? 'image/jpeg',
+        nombreArchivo: nombre,
+        tipo: tipo,
       );
       if (!mounted) return;
       await Navigator.of(context).push(
@@ -81,8 +110,22 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
         );
       }
     } finally {
-      if (mounted) setState(() => _procesando = false);
+      // Al volver, descongela para permitir un nuevo escaneo.
+      if (mounted) {
+        setState(() {
+          _procesando = false;
+          _fotoCapturada = null;
+        });
+      }
     }
+  }
+
+  /// Voltea la imagen horizontalmente para deshacer el espejo de la camara
+  /// frontal. Si no se puede decodificar, devuelve los bytes originales.
+  Uint8List _desespejar(Uint8List bytes) {
+    final imagen = img.decodeImage(bytes);
+    if (imagen == null) return bytes;
+    return img.encodeJpg(img.flipHorizontal(imagen));
   }
 
   @override
@@ -138,6 +181,32 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 18),
           ),
+        ),
+      );
+    }
+    // Ya se tomo la foto: se muestra congelada con el indicador de procesamiento.
+    final foto = _fotoCapturada;
+    if (foto != null) {
+      return Semantics(
+        label: 'Procesando la foto tomada.',
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.memory(foto, fit: BoxFit.cover),
+            Container(
+              color: Colors.black54,
+              alignment: Alignment.center,
+              child: const Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(color: Colors.white),
+                  SizedBox(height: 16),
+                  Text('Procesando...',
+                      style: TextStyle(color: Colors.white, fontSize: 20)),
+                ],
+              ),
+            ),
+          ],
         ),
       );
     }

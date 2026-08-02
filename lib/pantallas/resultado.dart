@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
@@ -78,6 +79,7 @@ class _PantallaResultadoState extends State<PantallaResultado> {
                         for (final alerta in id.alertas)
                           _Aviso(texto: alerta),
                     ],
+                    if (kDebugMode) _DebugOcr(id: id),
                   ],
                 ),
               ),
@@ -171,6 +173,36 @@ class _Aviso extends StatelessWidget {
                 texto,
                 style: TextStyle(fontSize: 20, color: colores.onErrorContainer),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Panel de diagnostico (solo en debug): muestra el texto crudo que leyo el OCR
+/// y su confianza, para entender por que el backend acepto o rechazo cada campo.
+class _DebugOcr extends StatelessWidget {
+  const _DebugOcr({required this.id});
+
+  final Identificacion id;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: Colors.amber.shade50,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('DEBUG · OCR (confianza ${id.confianzaOcr.toStringAsFixed(1)})',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Text(
+              id.textoOcr.isEmpty ? '(sin texto)' : id.textoOcr,
+              style: const TextStyle(fontSize: 13, fontFamily: 'monospace'),
             ),
           ],
         ),

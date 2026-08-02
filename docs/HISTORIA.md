@@ -124,3 +124,43 @@ con las bases de accesibilidad establecidas. Pendiente de ejercitarla en ejecuci
 y de incorporar la síntesis de voz y la conexión con el backend.
 
 ---
+
+## 3. Conexión con el backend y realimentación visual de la captura (02-ago-2026)
+
+**Objetivo**: reemplazar los datos simulados por la comunicación real con el
+servicio de identificación, de modo que la fotografía tomada se analice en el
+backend y la aplicación muestre el resultado efectivo. En paralelo, mejorar la
+realimentación de la captura para que el usuario perciba con claridad que la foto
+fue tomada y está siendo procesada.
+
+**Comunicación con el servicio**: se amplió el cliente de la aplicación con la
+operación de identificación, que envía la imagen del envase al backend y recibe la
+respuesta estructurada, interpretándola hacia el modelo de datos común. La pantalla
+de captura pasó a invocar esta operación real en lugar de la fuente simulada, que
+se retiró. El resto de la aplicación permaneció sin cambios, lo que confirma el
+beneficio de haber trabajado desde el inicio contra un modelo de datos único.
+
+**Habilitación del acceso entre orígenes**: al ejecutarse en un navegador, la
+aplicación y el servicio residen en orígenes distintos, por lo que la política de
+seguridad del navegador exige que el backend autorice explícitamente las solicitudes
+de otros orígenes. Se incorporó esa autorización en el servicio, habilitando el
+intercambio en el entorno de desarrollo. Esta restricción es propia de la ejecución
+en navegador y no aplica a la ejecución nativa en el dispositivo.
+
+**Realimentación de la captura**: se ajustó el comportamiento para que, al tomar la
+foto, la imagen quede congelada en pantalla —sustituyendo la vista en vivo de la
+cámara— acompañada de un indicador de procesamiento, hasta que el servicio responde.
+Al finalizar, la aplicación retoma la vista de la cámara para una nueva captura.
+Este cambio hace explícito el estado del sistema, en línea con los criterios de
+usabilidad y accesibilidad del proyecto.
+
+**Verificación**: se comprobó que el servicio responde correctamente a la consulta
+de estado; el análisis estático del proyecto no reporta observaciones y las pruebas
+se ejecutan con éxito. La ejecución interactiva del recorrido completo contra el
+servicio en el navegador queda como paso inmediato siguiente.
+
+**Estado**: aplicación conectada al servicio real de identificación, con la
+realimentación visual de la captura incorporada. Pendiente de ejercitar el
+recorrido completo en ejecución y de sumar la síntesis de voz propia.
+
+---

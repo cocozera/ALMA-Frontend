@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -13,7 +14,10 @@ import '../modelos/identificacion.dart';
 /// caja (POST /identificar). Las llamadas de cuenta de usuario se agregan mas
 /// adelante sobre esta misma clase.
 class AlmaApi {
-  AlmaApi({String? baseUrl}) : baseUrl = baseUrl ?? _baseUrlPorDefecto;
+  AlmaApi({
+    String? baseUrl,
+    this.timeout = const Duration(seconds: 60),
+  }) : baseUrl = baseUrl ?? _baseUrlPorDefecto;
 
   /// URL base del backend.
   ///
@@ -21,6 +25,10 @@ class AlmaApi {
   /// Android `localhost` apunta al propio telefono: el host se alcanza por
   /// `10.0.2.2`. Se deja configurable para poder apuntar al servidor real.
   final String baseUrl;
+
+  /// Tiempo máximo de espera de la respuesta del backend. La identificación
+  /// corre OCR y los modelos, por lo que puede tardar varios segundos.
+  final Duration timeout;
 
   static const String _baseUrlPorDefecto = 'http://localhost:8000';
 
@@ -55,8 +63,13 @@ class AlmaApi {
             filename: nombreArchivo,
             contentType: MediaType(partes.first, subtipo),
           ));
-    final respuesta =
-        await http.Response.fromStream(await peticion.send());
+    final http.StreamedResponse flujo;
+    try {
+      flujo = await peticion.send().timeout(timeout);
+    } on TimeoutException {
+      throw Exception('El servicio tardo demasiado en responder.');
+    }
+    final respuesta = await http.Response.fromStream(flujo);
     if (respuesta.statusCode != 200) {
       throw Exception('El servicio respondio ${respuesta.statusCode}.');
     }
