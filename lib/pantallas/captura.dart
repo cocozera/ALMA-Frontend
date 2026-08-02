@@ -2,14 +2,14 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 
 import '../modelos/identificacion.dart';
-import '../servicios/identificacion_mock.dart';
+import '../servicios/api.dart';
 import 'resultado.dart';
 
 /// Pantalla de captura: muestra la camara y toma la foto de la caja.
 ///
-/// En la maqueta, al capturar no se llama al backend: se simula el
-/// procesamiento con [IdentificacionMock] y se navega al resultado. La camara
-/// si es real (funciona en el celu y, en desarrollo, con la webcam via Chrome).
+/// Al capturar, envia la foto al backend (POST /identificar) y navega al
+/// resultado. La camara es real: funciona en el celu y, en desarrollo, con la
+/// webcam via Chrome.
 class PantallaCaptura extends StatefulWidget {
   const PantallaCaptura({super.key});
 
@@ -18,7 +18,7 @@ class PantallaCaptura extends StatefulWidget {
 }
 
 class _PantallaCapturaState extends State<PantallaCaptura> {
-  final IdentificacionMock _servicio = IdentificacionMock();
+  final AlmaApi _api = AlmaApi();
   CameraController? _camara;
   String? _error;
   bool _procesando = false;
@@ -57,9 +57,13 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     if (camara == null || _procesando) return;
     setState(() => _procesando = true);
     try {
-      // La foto se toma de verdad; en la maqueta el resultado es simulado.
-      await camara.takePicture();
-      final Identificacion resultado = await _servicio.identificar();
+      final foto = await camara.takePicture();
+      final bytes = await foto.readAsBytes();
+      final Identificacion resultado = await _api.identificar(
+        bytes,
+        nombreArchivo: foto.name.isNotEmpty ? foto.name : 'captura.jpg',
+        tipo: foto.mimeType ?? 'image/jpeg',
+      );
       if (!mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -69,7 +73,11 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo capturar la foto. $e')),
+          SnackBar(
+            content: Text(
+              'No se pudo procesar. Verifica que el servicio este disponible.\n$e',
+            ),
+          ),
         );
       }
     } finally {

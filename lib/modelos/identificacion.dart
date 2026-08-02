@@ -22,6 +22,14 @@ class Campo {
 
   /// Texto crudo que leyo el OCR, para trazabilidad.
   final String textoOcr;
+
+  factory Campo.desdeJson(Map<String, dynamic> json) {
+    return Campo(
+      valor: json['valor'] as String?,
+      confianza: (json['confianza'] as num).toDouble(),
+      textoOcr: json['texto_ocr'] as String? ?? '',
+    );
+  }
 }
 
 /// Resultado completo de una identificacion.
@@ -43,4 +51,19 @@ class Identificacion {
 
   /// Mensajes de relectura para el usuario ("volve a intentar").
   final List<String> alertas;
+
+  factory Identificacion.desdeJson(Map<String, dynamic> json) {
+    Campo? campo(String clave) {
+      final valor = json[clave];
+      return valor == null ? null : Campo.desdeJson(valor as Map<String, dynamic>);
+    }
+
+    return Identificacion(
+      confiable: json['confiable'] as bool,
+      marca: campo('marca'),
+      droga: campo('droga'),
+      dosis: campo('dosis'),
+      alertas: (json['alertas'] as List<dynamic>).cast<String>(),
+    );
+  }
 }

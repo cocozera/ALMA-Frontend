@@ -1,13 +1,17 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
+
+import '../modelos/identificacion.dart';
 
 /// Cliente HTTP del backend de ALMA.
 ///
-/// Centraliza toda la comunicacion con la API FastAPI. Por ahora expone solo el
-/// chequeo de estado (GET /salud); las llamadas de identificacion de
-/// medicamentos y de cuenta de usuario se agregan en iteraciones posteriores
-/// sobre esta misma clase.
+/// Centraliza toda la comunicacion con la API FastAPI: el chequeo de estado
+/// (GET /salud) y la identificacion de un medicamento a partir de la foto de su
+/// caja (POST /identificar). Las llamadas de cuenta de usuario se agregan mas
+/// adelante sobre esta misma clase.
 class AlmaApi {
   AlmaApi({String? baseUrl}) : baseUrl = baseUrl ?? _baseUrlPorDefecto;
 
@@ -29,6 +33,35 @@ class AlmaApi {
       throw Exception('El servicio respondio ${resp.statusCode}.');
     }
     return Salud.desdeJson(jsonDecode(resp.body) as Map<String, dynamic>);
+  }
+
+  /// Envia la foto de la caja a POST /identificar y devuelve la identificacion.
+  ///
+  /// La imagen viaja como multipart en el campo `imagen`. [tipo] es su tipo MIME
+  /// (por ejemplo `image/jpeg`); debe ser uno de los aceptados por el backend
+  /// (JPEG, PNG o WebP). Lanza una excepcion si el servicio no responde 200.
+  Future<Identificacion> identificar(
+    Uint8List imagen, {
+    String nombreArchivo = 'captura.jpg',
+    String tipo = 'image/jpeg',
+  }) async {
+    final partes = tipo.split('/');
+    final subtipo = partes.length > 1 ? partes[1] : 'jpeg';
+    final peticion =
+        http.MultipartRequest('POST', Uri.parse('$baseUrl/identificar'))
+          ..files.add(http.MultipartFile.fromBytes(
+            'imagen',
+            imagen,
+            filename: nombreArchivo,
+            contentType: MediaType(partes.first, subtipo),
+          ));
+    final respuesta =
+        await http.Response.fromStream(await peticion.send());
+    if (respuesta.statusCode != 200) {
+      throw Exception('El servicio respondio ${respuesta.statusCode}.');
+    }
+    return Identificacion.desdeJson(
+        jsonDecode(respuesta.body) as Map<String, dynamic>);
   }
 }
 
