@@ -79,3 +79,48 @@ comunicación y la pantalla de arranque verificadas de forma estática. Pendient
 cerrar el intercambio con el backend en ejecución.
 
 ---
+
+## 2. Maqueta del flujo principal y bases de accesibilidad (02-ago-2026)
+
+**Objetivo**: construir una maqueta navegable del recorrido principal de la
+aplicación —abrir, capturar la caja y recibir la identificación— con foco en la
+accesibilidad, de modo de poder evaluar la experiencia con lector de pantalla
+antes de disponer del backend conectado. La maqueta emplea datos simulados; la
+integración con la API se aborda en una etapa posterior.
+
+**Recorrido**: se definió un flujo de tres pantallas. Una pantalla de inicio
+presenta una acción principal de gran tamaño y alto contraste para iniciar el
+escaneo, junto con un acceso secundario al historial. Una pantalla de captura
+muestra la cámara y permite tomar la foto del envase. Una pantalla de resultado
+comunica la marca, la droga y la dosis obtenidas.
+
+**Criterio de seguridad en la presentación**: la pantalla de resultado respeta la
+premisa del proyecto de no presentar como cierto ningún dato que no se haya leído
+con confianza. Distingue tres situaciones: identificación confiable, información
+parcial (por ejemplo, se reconoce la droga y la dosis pero no la marca) y lectura
+no lograda, caso en el que se solicita repetir la captura en lugar de arriesgar un
+dato. Esta distinción es coherente con el comportamiento del backend, que emite
+alertas de relectura y prioriza rechazar antes que comunicar un valor incorrecto.
+
+**Accesibilidad**: las acciones se etiquetaron semánticamente para el lector de
+pantalla, con áreas de toque amplias y tipografía grande. Al mostrarse el
+resultado, la aplicación emite un resumen hablado con lo identificado. Estas
+decisiones sientan la base sobre la cual se incorporará luego la síntesis de voz
+propia de la aplicación.
+
+**Captura de imagen**: se incorporó el acceso real a la cámara del dispositivo,
+compatible tanto con el teléfono como, durante el desarrollo, con la cámara del
+equipo a través del navegador. En esta etapa, la toma de la foto desencadena una
+identificación simulada; la sustitución por la llamada real al backend no altera
+el resto de la aplicación, que trabaja contra un modelo de datos común.
+
+**Verificación**: el análisis estático del proyecto no reporta observaciones y la
+prueba de la pantalla de inicio se ejecuta con éxito. La ejecución interactiva del
+recorrido completo, incluida la evaluación con lector de pantalla en un
+dispositivo Android, queda como paso siguiente.
+
+**Estado**: maqueta del flujo principal construida y verificada de forma estática,
+con las bases de accesibilidad establecidas. Pendiente de ejercitarla en ejecución
+y de incorporar la síntesis de voz y la conexión con el backend.
+
+---
