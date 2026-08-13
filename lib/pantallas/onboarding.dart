@@ -5,11 +5,7 @@ import '../widgets/botones.dart';
 import '../widgets/tarjeta.dart';
 import 'inicio.dart';
 
-/// Avisos que se muestran al abrir la aplicacion, antes de poder escanear.
-///
-/// Son dos: el alcance de ALMA (no reemplaza al profesional de la salud) y el
-/// uso de la camara. Ambos se pueden escuchar, porque son los primeros textos
-/// que enfrenta una persona que no puede leerlos.
+/// Avisos de alcance y de camara, escuchables, antes de poder escanear.
 class PantallaOnboarding extends StatefulWidget {
   const PantallaOnboarding({super.key});
 

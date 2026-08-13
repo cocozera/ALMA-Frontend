@@ -1,9 +1,4 @@
-/// Modelos del resultado de identificacion de un medicamento.
-///
-/// Reflejan el contrato de la respuesta del backend (POST /identificar): cada
-/// campo trae el valor a comunicar, su confianza y el texto crudo que leyo el
-/// OCR. Se usan tanto para los datos simulados de la maqueta como, mas adelante,
-/// para la respuesta real de la API.
+/// Respuesta de POST /identificar: valor, confianza y texto crudo del OCR.
 library;
 
 /// Un campo identificado (marca, droga o dosis).

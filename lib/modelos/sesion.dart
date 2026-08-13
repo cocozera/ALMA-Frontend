@@ -1,10 +1,6 @@
 import 'identificacion.dart';
 
-/// Cuenta e historial del usuario mientras la aplicacion esta abierta.
-///
-/// Es provisional: vive solo en memoria, para poder recorrer las pantallas de
-/// cuenta e historial. Se reemplaza por el registro/login real contra el backend
-/// (endpoints /auth y /usuario/historial), que ya existen.
+/// Cuenta e historial en memoria, hasta conectar /auth y /usuario/historial.
 class Sesion {
   Sesion._();
 

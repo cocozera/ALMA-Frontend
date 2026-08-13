@@ -5,9 +5,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- Solo en debug: el backend de desarrollo corre en HTTP (no HTTPS) en la
-         red local, y Android bloquea el trafico en claro por defecto. En release
-         queda deshabilitado. -->
+    <!-- Solo en debug: el backend local es HTTP y Android bloquea el trafico en claro. -->
     <application
         android:usesCleartextTraffic="true"
         tools:replace="android:usesCleartextTraffic"/>

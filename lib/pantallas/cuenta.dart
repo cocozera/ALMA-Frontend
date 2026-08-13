@@ -8,10 +8,7 @@ import '../widgets/tarjeta.dart';
 import 'crear_cuenta.dart';
 import 'historial.dart';
 
-/// Pantalla "Mi cuenta": datos del usuario, o el aviso de que no tiene cuenta.
-///
-/// La cuenta es opcional en ALMA: se puede escanear sin registrarse. Sirve solo
-/// para guardar el historial de identificaciones.
+/// "Mi cuenta": es opcional, solo sirve para guardar el historial.
 class PantallaCuenta extends StatefulWidget {
   const PantallaCuenta({super.key});
 

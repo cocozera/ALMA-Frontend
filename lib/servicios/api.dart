@@ -7,40 +7,26 @@ import 'package:http_parser/http_parser.dart';
 
 import '../modelos/identificacion.dart';
 
-/// Cliente HTTP del backend de ALMA.
-///
-/// Centraliza toda la comunicacion con la API FastAPI: el chequeo de estado
-/// (GET /salud) y la identificacion de un medicamento a partir de la foto de su
-/// caja (POST /identificar). Las llamadas de cuenta de usuario se agregan mas
-/// adelante sobre esta misma clase.
+/// Cliente HTTP del backend: /salud, /identificar y mas adelante la cuenta.
 class AlmaApi {
   AlmaApi({
     String? baseUrl,
     this.timeout = const Duration(seconds: 60),
   }) : baseUrl = baseUrl ?? _baseUrlPorDefecto;
 
-  /// URL base del backend.
-  ///
-  /// En web y en escritorio se alcanza por `localhost`. En el emulador de
-  /// Android `localhost` apunta al propio telefono: el host se alcanza por
-  /// `10.0.2.2`. Se deja configurable para poder apuntar al servidor real.
+  /// URL base. En el emulador de Android el host es `10.0.2.2`, no `localhost`.
   final String baseUrl;
 
-  /// Tiempo máximo de espera de la respuesta del backend. La identificación
-  /// corre OCR y los modelos, por lo que puede tardar varios segundos.
+  /// Espera maxima: identificar corre OCR y modelos, tarda varios segundos.
   final Duration timeout;
 
-  // URL por defecto. Se puede sobreescribir al compilar/correr sin tocar código:
-  //   flutter run --dart-define=ALMA_API_URL=http://192.168.0.211:8000
-  // (necesario en el celular, que no llega a `localhost`; usa la IP de la Mac).
+  // Se sobreescribe al correr con --dart-define=ALMA_API_URL=..., sin tocar codigo.
   static const String _baseUrlPorDefecto = String.fromEnvironment(
     'ALMA_API_URL',
     defaultValue: 'http://localhost:8000',
   );
 
-  /// Consulta GET /salud: estado del servicio y modelos cargados.
-  ///
-  /// Lanza una excepcion si el servicio no responde con codigo 200.
+  /// GET /salud: estado y modelos cargados. Lanza excepcion si no responde 200.
   Future<Salud> salud() async {
     final resp = await http.get(Uri.parse('$baseUrl/salud'));
     if (resp.statusCode != 200) {
@@ -49,11 +35,7 @@ class AlmaApi {
     return Salud.desdeJson(jsonDecode(resp.body) as Map<String, dynamic>);
   }
 
-  /// Envia la foto de la caja a POST /identificar y devuelve la identificacion.
-  ///
-  /// La imagen viaja como multipart en el campo `imagen`. [tipo] es su tipo MIME
-  /// (por ejemplo `image/jpeg`); debe ser uno de los aceptados por el backend
-  /// (JPEG, PNG o WebP). Lanza una excepcion si el servicio no responde 200.
+  /// POST /identificar: manda la foto como multipart en el campo `imagen`.
   Future<Identificacion> identificar(
     Uint8List imagen, {
     String nombreArchivo = 'captura.jpg',

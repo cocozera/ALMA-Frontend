@@ -6,10 +6,7 @@ import '../modelos/sesion.dart';
 import '../servicios/voz.dart';
 import '../widgets/tarjeta.dart';
 
-/// Historial de medicamentos escaneados, con un boton para escuchar cada uno.
-///
-/// Solo lista lo que se leyo con confianza. Es de la sesion en curso: al
-/// conectar el backend pasa a leerse de GET /usuario/historial.
+/// Escaneos de la sesion; al conectar el backend sale de /usuario/historial.
 class PantallaHistorial extends StatelessWidget {
   const PantallaHistorial({super.key});
 

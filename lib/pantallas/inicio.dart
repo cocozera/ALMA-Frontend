@@ -6,11 +6,7 @@ import '../widgets/marco_escaneo.dart';
 import 'captura.dart';
 import 'cuenta.dart';
 
-/// Pantalla principal: una sola accion enorme para escanear un medicamento.
-///
-/// La accion ocupa casi toda la pantalla a proposito: es el unico gesto que
-/// necesita saber una persona con baja vision para usar la aplicacion. "Mi
-/// cuenta" queda como accion secundaria al pie.
+/// Pantalla principal: una sola accion enorme, el unico gesto imprescindible.
 class PantallaInicio extends StatelessWidget {
   const PantallaInicio({super.key});
 

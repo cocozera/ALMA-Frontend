@@ -14,11 +14,7 @@ import '../widgets/botones.dart';
 import '../widgets/marco_escaneo.dart';
 import 'resultado.dart';
 
-/// Pantalla de captura: muestra la camara y toma la foto de la caja.
-///
-/// Al capturar, envia la foto al backend (POST /identificar) y navega al
-/// resultado. La camara es real: funciona en el celu y, en desarrollo, con la
-/// webcam via Chrome.
+/// Camara real: saca la foto, la manda a /identificar y va al resultado.
 class PantallaCaptura extends StatefulWidget {
   const PantallaCaptura({super.key});
 
@@ -54,8 +50,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
         (c) => c.lensDirection == CameraLensDirection.back,
         orElse: () => camaras.first,
       );
-      // En web la webcam viene espejada (aunque se reporte como "external"): se
-      // corrige salvo que sea trasera. En movil, solo la frontal.
+      // En web hasta la webcam "external" viene espejada; en movil, solo la frontal.
       _debeDesespejar = kIsWeb
           ? elegida.lensDirection != CameraLensDirection.back
           : elegida.lensDirection == CameraLensDirection.front;
@@ -101,8 +96,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       );
       if (!mounted) return;
       Sesion.actual.registrar(resultado);
-      // Reutilizar el controlador tras navegar deja el preview en negro: se
-      // libera la camara y se reinicia al volver del resultado.
+      // Reutilizar el controlador tras navegar deja el preview en negro.
       await _camara?.dispose();
       if (mounted) setState(() => _camara = null);
       if (!mounted) return;
@@ -251,8 +245,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
         child: const CircularProgressIndicator(color: ColoresAlma.navy),
       );
     }
-    // La vista previa es decorativa para el lector de pantalla; la accion util
-    // es el boton de captura de abajo.
+    // El preview es decorativo: la accion util es el boton de captura.
     return Semantics(
       label: 'Vista de la cámara. Encuadrá el frente de la caja.',
       child: ExcludeSemantics(child: _preview(camara)),

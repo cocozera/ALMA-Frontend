@@ -7,13 +7,7 @@ import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/tarjeta.dart';
 
-/// Pantalla de resultado de la identificacion.
-///
-/// Presenta marca, droga y dosis de forma accesible. Respeta el criterio de
-/// seguridad del proyecto: nunca muestra como cierto un campo que no se leyo con
-/// confianza, comunica la informacion parcial que si se pudo leer, y ante una
-/// lectura poco clara pide repetir la captura. Al abrirse, resume el resultado
-/// por el lector de pantalla.
+/// Resultado accesible: nunca presenta como cierto un campo no confiable.
 class PantallaResultado extends StatefulWidget {
   const PantallaResultado({super.key, required this.identificacion});
 
@@ -134,10 +128,7 @@ class _PantallaResultadoState extends State<PantallaResultado> {
   }
 }
 
-/// Tarjeta de un dato identificado: etiqueta en cyan y valor grande en navy.
-///
-/// Si el backend no leyo el campo con confianza, [valor] llega en `null` y la
-/// tarjeta lo dice explicitamente en vez de inventar un dato.
+/// Dato identificado; si [valor] es null lo dice, en vez de inventar un dato.
 class TarjetaDato extends StatelessWidget {
   const TarjetaDato({super.key, required this.etiqueta, required this.valor});
 

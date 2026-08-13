@@ -5,10 +5,7 @@ import '../diseno/tema.dart';
 /// Variantes de boton del prototipo: accion principal, secundaria y destructiva.
 enum EstiloBoton { primario, secundario, destructivo }
 
-/// Boton ancho de la aplicacion: icono a la izquierda y texto en mayusculas.
-///
-/// El alto minimo (60) y el tamano de letra estan fijados por accesibilidad: son
-/// blancos de toque grandes y legibles para personas con baja vision.
+/// Boton ancho: alto minimo 60 y letra grande, fijados por accesibilidad.
 class BotonAlma extends StatelessWidget {
   const BotonAlma({
     super.key,
