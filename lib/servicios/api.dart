@@ -30,7 +30,13 @@ class AlmaApi {
   /// corre OCR y los modelos, por lo que puede tardar varios segundos.
   final Duration timeout;
 
-  static const String _baseUrlPorDefecto = 'http://localhost:8000';
+  // URL por defecto. Se puede sobreescribir al compilar/correr sin tocar código:
+  //   flutter run --dart-define=ALMA_API_URL=http://192.168.0.211:8000
+  // (necesario en el celular, que no llega a `localhost`; usa la IP de la Mac).
+  static const String _baseUrlPorDefecto = String.fromEnvironment(
+    'ALMA_API_URL',
+    defaultValue: 'http://localhost:8000',
+  );
 
   /// Consulta GET /salud: estado del servicio y modelos cargados.
   ///

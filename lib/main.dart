@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'pantallas/inicio.dart';
+import 'diseno/tema.dart';
+import 'pantallas/onboarding.dart';
 
 void main() {
   runApp(const AlmaApp());
@@ -13,11 +14,9 @@ class AlmaApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'ALMA',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
-        useMaterial3: true,
-      ),
-      home: const PantallaInicio(),
+      theme: temaAlma(),
+      // Se arranca por los avisos de alcance y de uso de la camara.
+      home: const PantallaOnboarding(),
     );
   }
 }

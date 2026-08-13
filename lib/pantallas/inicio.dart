@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../diseno/tema.dart';
+import '../widgets/botones.dart';
+import '../widgets/marco_escaneo.dart';
 import 'captura.dart';
+import 'cuenta.dart';
 
-/// Pantalla de inicio de la aplicacion.
+/// Pantalla principal: una sola accion enorme para escanear un medicamento.
 ///
-/// Ofrece una accion principal muy grande y de alto contraste ("Escanear
-/// medicamento") pensada para baja vision y para ser el primer elemento que
-/// enfoca el lector de pantalla. El acceso a Historial queda como accion
-/// secundaria (por ahora, un marcador de posicion de la maqueta).
+/// La accion ocupa casi toda la pantalla a proposito: es el unico gesto que
+/// necesita saber una persona con baja vision para usar la aplicacion. "Mi
+/// cuenta" queda como accion secundaria al pie.
 class PantallaInicio extends StatelessWidget {
   const PantallaInicio({super.key});
 
@@ -17,70 +20,77 @@ class PantallaInicio extends StatelessWidget {
     );
   }
 
+  void _miCuenta(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const PantallaCuenta()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colores = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('ALMA')),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
           child: Column(
             children: [
               Expanded(
-                child: Semantics(
-                  button: true,
-                  label: 'Escanear medicamento. '
-                      'Abre la camara para fotografiar la caja.',
-                  child: FilledButton(
-                    onPressed: () => _escanear(context),
-                    style: FilledButton.styleFrom(
-                      shape: RoundedRectangleBorder(
+                child: Center(
+                  child: Semantics(
+                    button: true,
+                    label: 'Escanear medicamento. '
+                        'Abre la cámara para fotografiar la caja.',
+                    excludeSemantics: true,
+                    child: Material(
+                      color: ColoresAlma.blanco,
+                      borderRadius: BorderRadius.circular(24),
+                      child: InkWell(
                         borderRadius: BorderRadius.circular(24),
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.camera_alt,
-                            size: 88, color: colores.onPrimary),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Escanear\nmedicamento',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 32,
-                            fontWeight: FontWeight.bold,
-                            height: 1.2,
+                        onTap: () => _escanear(context),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                height: 210,
+                                child: MarcoEscaneo(
+                                  hijo: const Center(
+                                    child: Icon(Icons.image_outlined,
+                                        size: 96, color: ColoresAlma.navy),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 24),
+                              const Text(
+                                'ESCANEAR\nMEDICAMENTO',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 34,
+                                  fontWeight: FontWeight.bold,
+                                  color: ColoresAlma.navy,
+                                  height: 1.15,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () => _mostrarPendiente(context),
-                  icon: const Icon(Icons.history),
-                  label: const Text('Historial', style: TextStyle(fontSize: 20)),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
-                ),
+              const SizedBox(height: 24),
+              BotonAlma(
+                texto: 'MI CUENTA',
+                icono: Icons.person,
+                onPressed: () => _miCuenta(context),
+                semantica: 'Mi cuenta. Datos, historial y cuenta.',
               ),
             ],
           ),
         ),
       ),
-    );
-  }
-
-  void _mostrarPendiente(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('El historial se agrega mas adelante.')),
     );
   }
 }

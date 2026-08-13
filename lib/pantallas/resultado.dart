@@ -1,8 +1,11 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 
+import '../diseno/tema.dart';
 import '../modelos/identificacion.dart';
+import '../servicios/voz.dart';
+import '../widgets/botones.dart';
+import '../widgets/tarjeta.dart';
 
 /// Pantalla de resultado de la identificacion.
 ///
@@ -36,17 +39,21 @@ class _PantallaResultadoState extends State<PantallaResultado> {
     if (id.droga?.valor != null) partes.add('droga ${id.droga!.valor}');
     if (id.dosis?.valor != null) partes.add('dosis ${id.dosis!.valor}');
     if (partes.isEmpty) {
-      return 'No se pudo leer con claridad. Volve a intentar la captura.';
+      return 'No se pudo leer con claridad. Volvé a intentar la captura.';
     }
     final texto = '${partes.join(', ')}.';
     return id.confiable ? texto : '$texto ${id.alertas.join(' ')}';
   }
 
-  void _escuchar() {
-    // En la maqueta se comunica a traves del lector de pantalla. La sintesis de
-    // voz propia de la aplicacion (TTS on-device) se integra mas adelante.
-    SemanticsService.sendAnnouncement(
-        View.of(context), _resumen(), TextDirection.ltr);
+  void _escuchar() => anunciar(context, _resumen());
+
+  /// El reporte queda en la sesion: el envio al backend es un paso posterior.
+  void _reportar() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Gracias. El resultado quedó marcado como incorrecto.'),
+      ),
+    );
   }
 
   @override
@@ -57,10 +64,9 @@ class _PantallaResultadoState extends State<PantallaResultado> {
         id.dosis?.valor == null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Resultado')),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -68,40 +74,57 @@ class _PantallaResultadoState extends State<PantallaResultado> {
                 child: ListView(
                   children: [
                     if (sinLectura)
-                      _Aviso(texto: id.alertas.isNotEmpty
-                          ? id.alertas.first
-                          : 'No se pudo leer con claridad. Volve a intentar.')
+                      TarjetaAviso(
+                        texto: id.alertas.isNotEmpty
+                            ? id.alertas.first
+                            : 'No se pudo leer con claridad. Volvé a intentar.',
+                      )
                     else ...[
-                      _CampoResultado(etiqueta: 'Marca', valor: id.marca?.valor),
-                      _CampoResultado(etiqueta: 'Droga', valor: id.droga?.valor),
-                      _CampoResultado(etiqueta: 'Dosis', valor: id.dosis?.valor),
+                      TarjetaDato(
+                        etiqueta: 'NOMBRE COMERCIAL',
+                        valor: id.marca?.valor,
+                      ),
+                      const SizedBox(height: 14),
+                      TarjetaDato(
+                        etiqueta: 'PRINCIPIO ACTIVO',
+                        valor: id.droga?.valor,
+                      ),
+                      const SizedBox(height: 14),
+                      TarjetaDato(etiqueta: 'DOSIS', valor: id.dosis?.valor),
                       if (!id.confiable)
-                        for (final alerta in id.alertas)
-                          _Aviso(texto: alerta),
+                        for (final alerta in id.alertas) ...[
+                          const SizedBox(height: 14),
+                          TarjetaAviso(texto: alerta),
+                        ],
                     ],
                     if (kDebugMode) _DebugOcr(id: id),
                   ],
                 ),
               ),
-              if (!sinLectura)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: OutlinedButton.icon(
-                    onPressed: _escuchar,
-                    icon: const Icon(Icons.volume_up),
-                    label: const Text('Escuchar', style: TextStyle(fontSize: 20)),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                  ),
+              const SizedBox(height: 18),
+              if (!sinLectura) ...[
+                BotonAlma(
+                  texto: 'ESCUCHAR DE NUEVO',
+                  icono: Icons.volume_up,
+                  estilo: EstiloBoton.secundario,
+                  onPressed: _escuchar,
+                  semantica: 'Escuchar de nuevo. Repite el resultado en voz alta.',
                 ),
-              FilledButton.icon(
+                const SizedBox(height: 12),
+              ],
+              BotonAlma(
+                texto: 'VOLVER A ESCANEAR',
+                icono: Icons.photo_camera,
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.camera_alt),
-                label: const Text('Escanear otro', style: TextStyle(fontSize: 22)),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 18),
-                ),
+                semantica: 'Volver a escanear. Abre la cámara otra vez.',
+              ),
+              const SizedBox(height: 12),
+              BotonAlma(
+                texto: 'REPORTAR RESULTADO',
+                icono: Icons.close,
+                estilo: EstiloBoton.destructivo,
+                onPressed: _reportar,
+                semantica: 'Reportar resultado. Avisá si la lectura es errónea.',
               ),
             ],
           ),
@@ -111,10 +134,12 @@ class _PantallaResultadoState extends State<PantallaResultado> {
   }
 }
 
-/// Muestra un campo (marca, droga o dosis) con su etiqueta, o el aviso de que no
-/// se pudo leer. Se agrupa en un solo nodo semantico para el lector de pantalla.
-class _CampoResultado extends StatelessWidget {
-  const _CampoResultado({required this.etiqueta, required this.valor});
+/// Tarjeta de un dato identificado: etiqueta en cyan y valor grande en navy.
+///
+/// Si el backend no leyo el campo con confianza, [valor] llega en `null` y la
+/// tarjeta lo dice explicitamente en vez de inventar un dato.
+class TarjetaDato extends StatelessWidget {
+  const TarjetaDato({super.key, required this.etiqueta, required this.valor});
 
   final String etiqueta;
   final String? valor;
@@ -122,56 +147,24 @@ class _CampoResultado extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final leido = valor != null;
-    final descripcion = leido ? '$etiqueta: $valor' : '$etiqueta: no se pudo leer';
+    final descripcion =
+        leido ? '$etiqueta: $valor' : '$etiqueta: no se pudo leer';
     return Semantics(
       label: descripcion,
       excludeSemantics: true,
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(etiqueta.toUpperCase(),
-                  style: const TextStyle(fontSize: 14, letterSpacing: 1)),
-              const SizedBox(height: 4),
-              Text(
-                leido ? valor! : 'No se pudo leer',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  fontStyle: leido ? FontStyle.normal : FontStyle.italic,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Aviso de relectura ("volve a intentar"), destacado.
-class _Aviso extends StatelessWidget {
-  const _Aviso({required this.texto});
-
-  final String texto;
-
-  @override
-  Widget build(BuildContext context) {
-    final colores = Theme.of(context).colorScheme;
-    return Card(
-      color: colores.errorContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
+      child: TarjetaAlma(
+        hijo: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.error_outline, color: colores.onErrorContainer),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                texto,
-                style: TextStyle(fontSize: 20, color: colores.onErrorContainer),
+            Text(etiqueta, style: EstilosAlma.etiqueta),
+            const SizedBox(height: 6),
+            Text(
+              leido ? valor! : 'No se pudo leer',
+              style: EstilosAlma.valor.copyWith(
+                fontStyle: leido ? FontStyle.normal : FontStyle.italic,
+                color: leido
+                    ? ColoresAlma.navy
+                    : ColoresAlma.navy.withValues(alpha: 0.55),
               ),
             ),
           ],
@@ -181,8 +174,7 @@ class _Aviso extends StatelessWidget {
   }
 }
 
-/// Panel de diagnostico (solo en debug): muestra el texto crudo que leyo el OCR
-/// y su confianza, para entender por que el backend acepto o rechazo cada campo.
+/// Panel de diagnostico (solo en debug): texto crudo del OCR y su confianza.
 class _DebugOcr extends StatelessWidget {
   const _DebugOcr({required this.id});
 
@@ -190,19 +182,29 @@ class _DebugOcr extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      color: Colors.amber.shade50,
-      child: Padding(
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: TarjetaAlma(
         padding: const EdgeInsets.all(12),
-        child: Column(
+        hijo: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('DEBUG · OCR (confianza ${id.confianzaOcr.toStringAsFixed(1)})',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            Text(
+              'DEBUG · OCR (confianza ${id.confianzaOcr.toStringAsFixed(1)})',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: ColoresAlma.navy,
+              ),
+            ),
             const SizedBox(height: 4),
             Text(
               id.textoOcr.isEmpty ? '(sin texto)' : id.textoOcr,
-              style: const TextStyle(fontSize: 13, fontFamily: 'monospace'),
+              style: const TextStyle(
+                fontSize: 13,
+                fontFamily: 'monospace',
+                color: ColoresAlma.navy,
+              ),
             ),
           ],
         ),

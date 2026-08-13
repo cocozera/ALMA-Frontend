@@ -164,3 +164,50 @@ realimentación visual de la captura incorporada. Pendiente de ejercitar el
 recorrido completo en ejecución y de sumar la síntesis de voz propia.
 
 ---
+
+## 4. Ejecución en dispositivo Android y ajustes de captura (13-ago-2026)
+
+**Objetivo**: ejercitar el recorrido completo en un teléfono Android real —el
+destino final de la aplicación— y resolver los problemas de captura detectados al
+usar la cámara.
+
+**Corrección de la imagen espejada**: al probar con la cámara del equipo se observó
+que la imagen se capturaba invertida horizontalmente (efecto espejo propio de las
+cámaras frontales), lo que impedía la lectura del texto por el motor de
+reconocimiento. Se corrigió volteando la imagen antes de enviarla al servicio,
+únicamente cuando la cámara es frontal; la cámara trasera del teléfono, que no
+invierte la imagen, se deja intacta. La vista previa se conserva en modo espejo,
+que es el comportamiento natural esperado por el usuario.
+
+**Diagnóstico de lectura**: se incorporó, solo en las compilaciones de desarrollo,
+la visualización del texto crudo reconocido y su nivel de confianza, para poder
+entender por qué el servicio acepta o rechaza cada campo. Esta información resultó
+clave para distinguir los problemas de captura de las decisiones de seguridad del
+propio servicio.
+
+**Estabilidad de la cámara**: se resolvió un defecto por el cual la vista previa
+quedaba en negro al volver a escanear, liberando el recurso de la cámara al pasar
+al resultado y reinicializándolo al regresar.
+
+**Puesta en marcha en Android**: se montó el entorno de compilación para Android
+sin necesidad de un entorno de desarrollo integrado, instalando únicamente las
+herramientas de línea de comandos y el kit de desarrollo de Java. La dirección del
+servicio se hizo configurable en tiempo de compilación, y se habilitó el tráfico
+sin cifrar solo en las compilaciones de desarrollo, ya que el servicio local no
+utiliza cifrado. La comunicación entre el teléfono y el servicio se resolvió a
+través de la conexión por cable, redirigiendo el puerto local, lo que evita la
+dependencia de la red inalámbrica.
+
+**Verificación**: la aplicación se ejecutó en un teléfono Android e identificó
+medicamentos reales de extremo a extremo. En particular, se logró la identificación
+completa y confiable de un medicamento (nombre comercial, principio activo y dosis),
+y la lectura correcta del nombre comercial y el principio activo en otros casos, con
+el rechazo prudente de la dosis cuando no coincidía con el registro oficial. Se
+confirma así el funcionamiento de la cadena completa captura–servicio–identificación
+en el dispositivo de destino.
+
+**Estado**: aplicación funcionando de extremo a extremo en un teléfono Android real.
+A continuación se aborda el rediseño visual de todas las pantallas conforme al
+prototipo de interfaz definido.
+
+---
