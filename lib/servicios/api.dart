@@ -20,7 +20,7 @@ class AlmaApi {
   /// Espera maxima: identificar corre OCR y modelos, tarda varios segundos.
   final Duration timeout;
 
-  // Se sobreescribe al correr con --dart-define=ALMA_API_URL=..., sin tocar codigo.
+  // Se sobreescribe con --dart-define=ALMA_API_URL=..., sin tocar codigo.
   static const String _baseUrlPorDefecto = String.fromEnvironment(
     'ALMA_API_URL',
     defaultValue: 'http://localhost:8000',

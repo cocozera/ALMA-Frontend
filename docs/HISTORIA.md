@@ -211,3 +211,72 @@ A continuación se aborda el rediseño visual de todas las pantallas conforme al
 prototipo de interfaz definido.
 
 ---
+
+## 5. Identidad visual y construcción de las pantallas restantes (13-ago-2026)
+
+**Objetivo**: llevar la aplicación desde la maqueta funcional, construida con los
+componentes por defecto del entorno, hasta la interfaz definitiva definida en el
+prototipo de diseño, y completar las pantallas que aún no existían.
+
+**Sistema de diseño**: se formalizó la identidad visual en un módulo propio, de modo
+que ninguna pantalla defina colores ni tamaños por su cuenta. La paleta se obtuvo
+directamente del prototipo: un azul de fondo constante, un azul marino para textos,
+iconos y bordes —el color de mayor contraste—, un celeste para las acciones
+principales y los campos de formulario, el blanco para las superficies de contenido,
+un cian para las etiquetas de los datos identificados y un rojo reservado a las
+acciones destructivas y a los avisos de lectura no confiable. Sobre esa base se
+definieron los estilos de texto y un conjunto de componentes reutilizables: la
+tarjeta blanca de contenido, la tarjeta de aviso, el botón ancho en sus tres
+variantes, el campo de formulario y el marco de escaneo.
+
+**Criterios de accesibilidad incorporados al sistema**: los botones tienen una altura
+mínima uniforme, superior a la recomendada, y un tamaño de letra grande; los valores
+identificados se presentan en el cuerpo tipográfico más grande de la aplicación; y
+cada acción expone al lector de pantalla una descripción propia, distinta del texto
+visible, que explica su consecuencia. Las decisiones de tamaño no son estéticas: son
+requisitos derivados del público destinatario.
+
+**Avisos iniciales**: se incorporaron las dos pantallas que anteceden al uso. La
+primera delimita el alcance de la herramienta: ALMA asiste en la identificación, no
+brinda indicaciones terapéuticas, no sugiere dosis ni administración y no sustituye
+la consulta profesional. La segunda informa el uso de la cámara y deja constancia de
+que no se graba video ni se almacenan las imágenes capturadas. Ambos avisos pueden
+escucharse, porque son los primeros textos que enfrenta una persona que no puede
+leerlos, y su lectura se dispara automáticamente al mostrarse.
+
+**Pantalla principal y captura**: la pantalla de inicio quedó reducida a una única
+acción, de gran tamaño, con el motivo del marco de escaneo, y una acción secundaria
+de acceso a la cuenta. La pantalla de captura se rediseñó con el encuadre guiado
+—las cuatro esquinas y la línea de referencia—, un obturador circular como blanco de
+toque principal, y la indicación explícita de que la captura se confirma por
+vibración, comportamiento que se implementó efectivamente para que el aviso sea
+cierto.
+
+**Resultado**: los tres datos se presentan en tarjetas independientes, cada una con
+su etiqueta y su valor, jerarquía que permite localizar un dato sin leer el resto.
+Se mantuvo el criterio de seguridad del proyecto: un campo que el servicio no leyó
+con confianza se muestra declarando que no se pudo leer, nunca como un dato válido,
+y las alertas se comunican junto al resultado parcial. Se sumó la acción de reportar
+un resultado erróneo.
+
+**Cuenta e historial**: se construyeron las pantallas de cuenta, alta de cuenta y
+historial de identificaciones. La cuenta es opcional: la aplicación identifica
+medicamentos sin registro, y el registro solo habilita la conservación del historial.
+Por ese motivo la pantalla de cuenta contempla explícitamente el estado sin cuenta.
+El historial lista los medicamentos leídos con un botón de escucha por elemento. En
+esta etapa los datos de cuenta e historial residen únicamente en la memoria de la
+aplicación; la conexión con los servicios de registro, autenticación e historial, que
+ya existen, se aborda en la iteración siguiente.
+
+**Verificación**: se generaron representaciones de cada pantalla mediante pruebas de
+composición visual, lo que permitió comprobar la fidelidad al prototipo y detectar un
+defecto de desborde en el encabezado de una tarjeta con anchos de pantalla reducidos,
+que fue corregido. El análisis estático no reporta observaciones y las pruebas
+automatizadas, ampliadas para cubrir el recorrido de los avisos iniciales y el acceso
+a la cuenta, se ejecutan con éxito.
+
+**Estado**: interfaz completa conforme al prototipo, con las nueve pantallas
+construidas y navegables. Resta conectar la cuenta y el historial con el servicio, e
+incorporar la síntesis de voz propia de la aplicación.
+
+---

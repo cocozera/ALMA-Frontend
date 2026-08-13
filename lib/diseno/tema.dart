@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Paleta de ALMA, tomada del prototipo de interfaz (valores muestreados de el).
+/// Paleta de ALMA, muestreada del prototipo de interfaz.
 class ColoresAlma {
   const ColoresAlma._();
 

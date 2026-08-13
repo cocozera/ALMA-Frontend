@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../diseno/tema.dart';
 
-/// Variantes de boton del prototipo: accion principal, secundaria y destructiva.
+/// Variantes de boton: accion principal, secundaria y destructiva.
 enum EstiloBoton { primario, secundario, destructivo }
 
 /// Boton ancho: alto minimo 60 y letra grande, fijados por accesibilidad.

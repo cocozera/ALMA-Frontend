@@ -6,7 +6,7 @@ import '../widgets/botones.dart';
 import '../widgets/campo_texto.dart';
 import '../widgets/tarjeta.dart';
 
-/// Alta de cuenta. Los datos quedan en la sesion hasta conectar POST /auth/registro.
+/// Alta de cuenta; queda en la sesion hasta conectar /auth/registro.
 class PantallaCrearCuenta extends StatefulWidget {
   const PantallaCrearCuenta({super.key});
 

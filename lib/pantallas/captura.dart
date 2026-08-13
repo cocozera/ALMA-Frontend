@@ -50,7 +50,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
         (c) => c.lensDirection == CameraLensDirection.back,
         orElse: () => camaras.first,
       );
-      // En web hasta la webcam "external" viene espejada; en movil, solo la frontal.
+      // En web la webcam viene espejada; en movil, solo la frontal.
       _debeDesespejar = kIsWeb
           ? elegida.lensDirection != CameraLensDirection.back
           : elegida.lensDirection == CameraLensDirection.front;
@@ -119,7 +119,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
         );
       }
     } finally {
-      // Descongela (en el camino de error no se navego ni se reinicio la camara).
+      // Descongela: en el camino de error no se reinicio la camara.
       if (mounted) {
         setState(() {
           _procesando = false;
@@ -260,7 +260,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       child: FittedBox(
         fit: BoxFit.cover,
         child: SizedBox(
-          // previewSize viene en orientacion horizontal: se invierten los lados.
+          // previewSize viene apaisada: se invierten los lados.
           width: tam.height,
           height: tam.width,
           child: CameraPreview(camara),

@@ -60,7 +60,7 @@ class EncabezadoTarjeta extends StatelessWidget {
   }
 }
 
-/// Tarjeta de aviso sobre el fondo azul, con barra navy y signo de exclamacion.
+/// Tarjeta de aviso: barra navy, signo de exclamacion y texto blanco.
 class TarjetaAviso extends StatelessWidget {
   const TarjetaAviso({super.key, required this.texto});
 
