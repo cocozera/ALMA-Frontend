@@ -62,12 +62,17 @@ class EncabezadoTarjeta extends StatelessWidget {
 
 /// Tarjeta de aviso: barra navy, signo de exclamacion y texto blanco.
 class TarjetaAviso extends StatelessWidget {
-  const TarjetaAviso({super.key, required this.texto});
+  const TarjetaAviso({super.key, required this.texto, this.icono});
 
   final String texto;
 
+  /// Icono alternativo al signo de exclamacion, para avisos que no piden
+  /// repetir la captura sino escuchar el dato con una salvedad.
+  final IconData? icono;
+
   @override
   Widget build(BuildContext context) {
+    final IconData? simbolo = icono;
     return Container(
       decoration: const BoxDecoration(
         color: ColoresAlma.aviso,
@@ -77,7 +82,10 @@ class TarjetaAviso extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const IconoExclamacion(),
+          if (simbolo == null)
+            const IconoExclamacion()
+          else
+            Icon(simbolo, size: 36, color: ColoresAlma.navy),
           const SizedBox(width: 14),
           Expanded(child: Text(texto, style: EstilosAlma.textoAviso)),
         ],

@@ -32,9 +32,6 @@ class Sesion {
 
   /// Registra una identificacion. Solo se guarda lo que se leyo con confianza.
   void registrar(Identificacion identificacion) {
-    final algoLeido = identificacion.marca?.valor != null ||
-        identificacion.droga?.valor != null ||
-        identificacion.dosis?.valor != null;
-    if (algoLeido) _historial.insert(0, identificacion);
+    if (identificacion.hayDatos) _historial.insert(0, identificacion);
   }
 }

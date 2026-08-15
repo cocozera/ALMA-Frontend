@@ -90,9 +90,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       // Congela la imagen (ya corregida) mientras el backend la procesa.
       if (mounted) setState(() => _fotoCapturada = bytes);
       final Identificacion resultado = await _api.identificar(
-        bytes,
-        nombreArchivo: nombre,
-        tipo: tipo,
+        [ImagenCaptura(bytes, nombre: nombre, tipo: tipo)],
       );
       if (!mounted) return;
       Sesion.actual.registrar(resultado);
