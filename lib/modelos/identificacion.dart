@@ -19,6 +19,61 @@ enum NivelLectura {
       );
 }
 
+/// Como salio la lectura, con los dos ejes del backend ya combinados.
+///
+/// Es la clave que decide como se presenta el resultado. El titulo escrito
+/// viaja aparte en `tituloEstado`, porque la redaccion la define el backend.
+enum EstadoLectura {
+  /// Los tres datos, todos confirmados contra el registro oficial.
+  reconocido,
+
+  /// Los tres datos, pero alguno sin poder confirmarse. Se comunica igual.
+  sinConfirmar,
+
+  /// Falta algun dato. Corresponde ofrecer otra captura sin tirar lo leido.
+  incompleto,
+
+  /// No se pudo leer nada utilizable.
+  ilegible;
+
+  /// Clave tal como la manda el backend.
+  String get clave => switch (this) {
+        EstadoLectura.reconocido => 'reconocido',
+        EstadoLectura.sinConfirmar => 'sin_confirmar',
+        EstadoLectura.incompleto => 'incompleto',
+        EstadoLectura.ilegible => 'ilegible',
+      };
+
+  /// Lee el estado de la respuesta y, si no viene, lo deduce de los dos ejes.
+  ///
+  /// El respaldo importa contra un backend viejo que todavia no manda `estado`:
+  /// sin el, la pantalla no sabria si puede afirmar lo que muestra.
+  static EstadoLectura desde(
+    String? texto, {
+    required NivelLectura nivel,
+    required bool confiable,
+  }) {
+    for (final estado in EstadoLectura.values) {
+      if (estado.clave == texto) return estado;
+    }
+    return switch (nivel) {
+      NivelLectura.insuficiente => EstadoLectura.ilegible,
+      NivelLectura.parcial => EstadoLectura.incompleto,
+      NivelLectura.completo =>
+        confiable ? EstadoLectura.reconocido : EstadoLectura.sinConfirmar,
+    };
+  }
+}
+
+/// Titulo de respaldo si el backend no lo manda. El backend es la fuente:
+/// esto solo evita una pantalla sin encabezado contra una version vieja.
+String _tituloPorDefecto(EstadoLectura estado) => switch (estado) {
+      EstadoLectura.reconocido => 'Medicamento reconocido',
+      EstadoLectura.sinConfirmar => 'Reconocido, sin confirmar',
+      EstadoLectura.incompleto => 'Lectura incompleta',
+      EstadoLectura.ilegible => 'No pude leer el envase',
+    };
+
 /// Un campo identificado (marca, droga o dosis).
 class Campo {
   const Campo({
@@ -56,6 +111,8 @@ class Identificacion {
   const Identificacion({
     required this.confiable,
     required this.nivel,
+    EstadoLectura? estado,
+    String? tituloEstado,
     required this.mensaje,
     required this.marca,
     required this.droga,
@@ -64,13 +121,29 @@ class Identificacion {
     required this.advertencias,
     this.textoOcr = '',
     this.confianzaOcr = 0,
-  });
+  })  : _estadoRecibido = estado,
+        _tituloRecibido = tituloEstado;
 
   /// `false` si hubo alguna alerta o advertencia.
   final bool confiable;
 
   /// Cuanto se llego a leer del envase.
   final NivelLectura nivel;
+
+  // Lo que mando el backend, o null si esa version todavia no lo manda.
+  final EstadoLectura? _estadoRecibido;
+  final String? _tituloRecibido;
+
+  /// Los dos ejes combinados: es lo que decide como se presenta el resultado.
+  ///
+  /// Lo manda el backend. Si no viene se deduce de [nivel] y [confiable], que
+  /// es la misma regla: sirve contra una version vieja del backend.
+  EstadoLectura get estado =>
+      _estadoRecibido ??
+      EstadoLectura.desde(null, nivel: nivel, confiable: confiable);
+
+  /// Rotulo corto que encabeza la pantalla de resultado, escrito por el backend.
+  String get tituloEstado => _tituloRecibido ?? _tituloPorDefecto(estado);
 
   /// Texto listo para verbalizar, ya con las salvedades y las unidades
   /// expandidas. Lo arma el backend para que la salvedad viaje con el dato.
@@ -107,10 +180,20 @@ class Identificacion {
     List<String> textos(String clave) =>
         (json[clave] as List<dynamic>? ?? const []).cast<String>();
 
+    // Ante un campo ausente se asume lo conservador: no confiable.
+    final confiable = json['confiable'] as bool? ?? false;
+    final nivel = NivelLectura.desde(json['nivel'] as String?);
+    final estado = EstadoLectura.desde(
+      json['estado'] as String?,
+      nivel: nivel,
+      confiable: confiable,
+    );
+
     return Identificacion(
-      // Ante un campo ausente se asume lo conservador: no confiable.
-      confiable: json['confiable'] as bool? ?? false,
-      nivel: NivelLectura.desde(json['nivel'] as String?),
+      confiable: confiable,
+      nivel: nivel,
+      estado: estado,
+      tituloEstado: json['titulo_estado'] as String?,
       mensaje: json['mensaje'] as String? ?? '',
       marca: campo('marca'),
       droga: campo('droga'),

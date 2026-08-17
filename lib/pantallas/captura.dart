@@ -13,6 +13,7 @@ import '../servicios/api.dart';
 import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/marco_escaneo.dart';
+import '../widgets/tarjeta.dart';
 import 'resultado.dart';
 
 /// Envio de varias tomas del mismo envase al backend, que las combina y se
@@ -185,64 +186,124 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     super.dispose();
   }
 
+  /// Lo que se dice al pedir ayuda por voz: como encuadrar y como disparar.
+  String get _ayuda =>
+      '$_guiaToma Tocá la pantalla o el botón de sacar la foto. '
+      'El teléfono vibra cuando la toma.';
+
   @override
   Widget build(BuildContext context) {
     final puedeCapturar = _camara != null && !_procesando;
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-          child: Column(
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Semantics(
-                  button: true,
-                  label: 'Volver al inicio.',
-                  excludeSemantics: true,
-                  child: IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.arrow_back, size: 34),
-                    color: ColoresAlma.navy,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                MedidasAlma.margen,
+                16,
+                MedidasAlma.margen,
+                14,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _procesando ? 'Leyendo el envase' : 'Buscando el envase',
+                    style: EstilosAlma.tituloPantalla,
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _procesando ? 'Esperá unos segundos' : 'Acercalo despacio',
+                    style: EstilosAlma.subtitulo,
+                  ),
+                ],
+              ),
+            ),
+            // El visor tambien dispara: es el blanco de toque mas grande.
+            Padding(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: MedidasAlma.margen),
+              child: Semantics(
+                button: puedeCapturar,
+                label: 'Sacar la foto. $_ayuda',
+                excludeSemantics: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: puedeCapturar ? _capturar : null,
+                  child: MarcoEscaneo(hijo: _vistaCamara()),
                 ),
               ),
-              Expanded(
-                child: Center(
-                  child: AspectRatio(
-                    aspectRatio: 1,
-                    child: MarcoEscaneo(hijo: _vistaCamara()),
-                  ),
-                ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                MedidasAlma.margen,
+                16,
+                MedidasAlma.margen,
+                0,
               ),
-              const SizedBox(height: 18),
-              // Solo cuando ya hay una toma: en la primera el marco alcanza.
-              if (_tomas.isNotEmpty) ...[
-                Text(
-                  _guiaToma,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold,
-                    color: ColoresAlma.navy,
-                  ),
-                ),
-                const SizedBox(height: 14),
-              ],
-              const _Vibracion(),
-              const SizedBox(height: 18),
-              _Obturador(onPressed: puedeCapturar ? _capturar : null),
-              const SizedBox(height: 18),
-              BotonAlma(
-                texto: 'CANCELAR',
-                icono: Icons.close,
-                estilo: EstiloBoton.destructivo,
-                onPressed:
-                    _procesando ? null : () => Navigator.of(context).pop(),
-                semantica: 'Cancelar. Vuelve al inicio sin escanear.',
+              child: FranjaInfo(
+                texto: _tomas.isEmpty
+                    ? 'Vibra cuando lo reconozca'
+                    : _guiaToma,
+                icono: Icons.vibration,
               ),
-            ],
-          ),
+            ),
+            const Spacer(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                MedidasAlma.margen,
+                0,
+                MedidasAlma.margen,
+                MedidasAlma.separacion,
+              ),
+              child: BotonAlma(
+                texto: 'Sacar la foto',
+                icono: Icons.photo_camera_outlined,
+                estiloTexto: EstilosAlma.botonMedio,
+                onPressed: puedeCapturar ? _capturar : null,
+                semantica: 'Sacar la foto. $_ayuda',
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                MedidasAlma.margen,
+                0,
+                MedidasAlma.margen,
+                10,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: BotonAlma(
+                      texto: 'Ayuda por voz',
+                      icono: Icons.volume_up,
+                      estilo: EstiloBoton.secundario,
+                      forma: FormaBoton.columna,
+                      alto: MedidasAlma.altoBotonInicio,
+                      estiloTexto: EstilosAlma.botonMini,
+                      onPressed: () => anunciar(context, _ayuda),
+                    ),
+                  ),
+                  const SizedBox(width: MedidasAlma.separacion),
+                  Expanded(
+                    child: BotonAlma(
+                      texto: 'Cancelar',
+                      icono: Icons.close,
+                      estilo: EstiloBoton.destructivo,
+                      forma: FormaBoton.columna,
+                      alto: MedidasAlma.altoBotonInicio,
+                      estiloTexto: EstilosAlma.botonMini,
+                      onPressed: _procesando
+                          ? null
+                          : () => Navigator.of(context).pop(),
+                      semantica: 'Cancelar. Vuelve al inicio sin escanear.',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -250,14 +311,14 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
 
   Widget _vistaCamara() {
     if (_error != null) {
+      // Sobre el visor oscuro el texto va claro, no navy.
       return Container(
-        color: ColoresAlma.blanco,
         alignment: Alignment.center,
         padding: const EdgeInsets.all(20),
         child: Text(
           _error!,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 18, color: ColoresAlma.navy),
+          style: EstilosAlma.textoFranja.copyWith(color: ColoresAlma.blanco),
         ),
       );
     }
@@ -271,20 +332,19 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
           children: [
             Image.memory(foto, fit: BoxFit.cover),
             Container(
-              color: ColoresAlma.navy.withValues(alpha: 0.65),
+              color: ColoresAlma.visor.withValues(alpha: 0.72),
               alignment: Alignment.center,
-              child: const Column(
+              child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircularProgressIndicator(color: ColoresAlma.blanco),
-                  SizedBox(height: 16),
+                  const CircularProgressIndicator(
+                    color: ColoresAlma.cyanClaro,
+                  ),
+                  const SizedBox(height: 16),
                   Text(
-                    'Procesando...',
-                    style: TextStyle(
-                      color: ColoresAlma.blanco,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    'Leyendo el envase',
+                    style: EstilosAlma.botonMedio
+                        .copyWith(color: ColoresAlma.blanco),
                   ),
                 ],
               ),
@@ -295,10 +355,8 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     }
     final camara = _camara;
     if (camara == null) {
-      return Container(
-        color: ColoresAlma.blanco,
-        alignment: Alignment.center,
-        child: const CircularProgressIndicator(color: ColoresAlma.navy),
+      return const Center(
+        child: CircularProgressIndicator(color: ColoresAlma.cyanClaro),
       );
     }
     // El preview es decorativo: la accion util es el boton de captura.
@@ -326,67 +384,3 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
   }
 }
 
-/// Aviso de que la captura confirma por vibracion, como indica el prototipo.
-class _Vibracion extends StatelessWidget {
-  const _Vibracion();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Row(
-      children: [
-        Icon(Icons.vibration, color: ColoresAlma.navy, size: 28),
-        SizedBox(width: 10),
-        Text(
-          'Vibración activa',
-          style: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.bold,
-            color: ColoresAlma.navy,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Boton circular de captura, el blanco de toque mas grande de la pantalla.
-class _Obturador extends StatelessWidget {
-  const _Obturador({required this.onPressed});
-
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final habilitado = onPressed != null;
-    return Semantics(
-      button: true,
-      enabled: habilitado,
-      label: 'Capturar. Toma la foto de la caja del medicamento.',
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onPressed,
-        customBorder: const CircleBorder(),
-        child: Container(
-          width: 104,
-          height: 104,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: ColoresAlma.navy, width: 3),
-          ),
-          child: Center(
-            child: Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: habilitado
-                    ? ColoresAlma.navy
-                    : ColoresAlma.navy.withValues(alpha: 0.35),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}

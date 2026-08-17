@@ -3,19 +3,20 @@ import 'package:alma_frontend/pantallas/resultado.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Cubre el recorrido de varias tomas del mismo envase: la pantalla de
-/// resultado ofrece sumar una foto, y el historial no duplica la caja.
+/// Cubre la pantalla de resultado: el recorrido de varias tomas del mismo
+/// envase, y que los cuatro estados de lectura se encabecen como corresponde.
 void main() {
-  Campo campo(String? valor) =>
-      Campo(valor: valor, confianza: 1, textoOcr: '', verificado: true);
+  Campo campo(String? valor, {bool verificado = true}) =>
+      Campo(valor: valor, confianza: 1, textoOcr: '', verificado: verificado);
 
   Identificacion identificacion({
     required NivelLectura nivel,
     String? marca,
     String? droga,
+    bool confiable = false,
   }) {
     return Identificacion(
-      confiable: false,
+      confiable: confiable,
       nivel: nivel,
       mensaje: 'Es ${droga ?? 'algo'}.',
       marca: campo(marca),
@@ -60,8 +61,8 @@ void main() {
     final id = identificacion(nivel: NivelLectura.parcial, droga: 'ibuprofeno');
     await abrir(tester, id, puedeAgregarFoto: true);
 
-    expect(find.text('AGREGAR OTRA FOTO'), findsOneWidget);
-    expect(find.text('VOLVER A ESCANEAR'), findsOneWidget);
+    expect(find.text('Agregar otra foto'), findsOneWidget);
+    expect(find.text('Escanear'), findsOneWidget);
   });
 
   testWidgets('agregar otra foto pide conservar las tomas anteriores',
@@ -78,7 +79,7 @@ void main() {
       },
     );
 
-    await tester.tap(find.text('AGREGAR OTRA FOTO'));
+    await tester.tap(find.text('Agregar otra foto'));
     await tester.pumpAndSettle();
 
     expect(cerrado, isTrue);
@@ -99,7 +100,7 @@ void main() {
       },
     );
 
-    await tester.tap(find.text('VOLVER A ESCANEAR'));
+    await tester.tap(find.text('Escanear'));
     await tester.pumpAndSettle();
 
     expect(cerrado, isTrue);
@@ -112,8 +113,8 @@ void main() {
         nivel: NivelLectura.completo, marca: 'IBUPIRAC', droga: 'ibuprofeno');
     await abrir(tester, id, puedeAgregarFoto: false);
 
-    expect(find.text('AGREGAR OTRA FOTO'), findsNothing);
-    expect(find.text('VOLVER A ESCANEAR'), findsOneWidget);
+    expect(find.text('Agregar otra foto'), findsNothing);
+    expect(find.text('Escanear'), findsOneWidget);
   });
 
   testWidgets('los cuatro botones entran en una pantalla chica',
@@ -137,10 +138,102 @@ void main() {
 
     // Un desborde de layout falla el test por si solo; esto fija que ademas
     // las cuatro acciones sigan alcanzables.
-    expect(find.text('ESCUCHAR DE NUEVO'), findsOneWidget);
-    expect(find.text('AGREGAR OTRA FOTO'), findsOneWidget);
-    expect(find.text('VOLVER A ESCANEAR'), findsOneWidget);
-    expect(find.text('REPORTAR RESULTADO'), findsOneWidget);
+    expect(find.text('Escuchar otra vez'), findsOneWidget);
+    expect(find.text('Agregar otra foto'), findsOneWidget);
+    expect(find.text('Escanear'), findsOneWidget);
+    expect(find.text('Reportar'), findsOneWidget);
+  });
+
+  group('los cuatro estados de lectura se encabezan distinto', () {
+    testWidgets('completo y confiable: reconocido', (tester) async {
+      await abrir(
+        tester,
+        identificacion(
+          nivel: NivelLectura.completo,
+          marca: 'IBUPIRAC',
+          droga: 'ibuprofeno',
+          confiable: true,
+        ),
+        puedeAgregarFoto: false,
+      );
+
+      expect(find.text('Medicamento reconocido'), findsOneWidget);
+    });
+
+    testWidgets('completo con la dosis sin verificar: sin confirmar',
+        (tester) async {
+      final id = Identificacion(
+        confiable: false,
+        nivel: NivelLectura.completo,
+        mensaje: 'Es TAFIROL FORTE, paracetamol 650 miligramos.',
+        marca: campo('TAFIROL FORTE'),
+        droga: campo('paracetamol'),
+        dosis: campo('650 mg', verificado: false),
+        alertas: const [],
+        advertencias: const ['La dosis leída no figura en el registro oficial'],
+      );
+      await abrir(tester, id, puedeAgregarFoto: false);
+
+      expect(find.text('Reconocido, sin confirmar'), findsOneWidget);
+      // La salvedad tiene que estar a la vista, no solo en la voz.
+      expect(find.text('Sin confirmar en el registro oficial'), findsOneWidget);
+    });
+
+    testWidgets('parcial: lectura incompleta', (tester) async {
+      await abrir(
+        tester,
+        identificacion(nivel: NivelLectura.parcial, droga: 'mupirocina'),
+        puedeAgregarFoto: false,
+      );
+
+      expect(find.text('Lectura incompleta'), findsOneWidget);
+      // El campo que falta se dice, en vez de dejar el lugar vacio.
+      expect(find.text('No se pudo leer'), findsOneWidget);
+    });
+
+    testWidgets('insuficiente: no se pudo leer el envase', (tester) async {
+      final id = Identificacion(
+        confiable: false,
+        nivel: NivelLectura.insuficiente,
+        mensaje: 'No pude leer el envase. Probá de nuevo enfocando el frente.',
+        marca: null,
+        droga: null,
+        dosis: null,
+        alertas: const ['No se encontró marca en el texto'],
+        advertencias: const [],
+      );
+      await abrir(tester, id, puedeAgregarFoto: false);
+
+      expect(find.text('No pude leer el envase'), findsOneWidget);
+      // Sin nada leido no hay resultado que reportar como erroneo.
+      final reportar = tester.widget<ElevatedButton>(
+        find.ancestor(
+          of: find.text('Reportar'),
+          matching: find.byType(ElevatedButton),
+        ),
+      );
+      expect(reportar.onPressed, isNull);
+    });
+
+    testWidgets('el titulo que manda el backend tiene prioridad',
+        (tester) async {
+      // La redaccion la define el backend: si manda un titulo, se usa ese.
+      final id = Identificacion(
+        confiable: true,
+        nivel: NivelLectura.completo,
+        tituloEstado: 'Redacción nueva del backend',
+        mensaje: 'Es IBUPIRAC.',
+        marca: campo('IBUPIRAC'),
+        droga: campo('ibuprofeno'),
+        dosis: campo('600 mg'),
+        alertas: const [],
+        advertencias: const [],
+      );
+      await abrir(tester, id, puedeAgregarFoto: false);
+
+      expect(find.text('Redacción nueva del backend'), findsOneWidget);
+      expect(find.text('Medicamento reconocido'), findsNothing);
+    });
   });
 
   // Los dos casos de historial en memoria que habia aca se fueron con la

@@ -530,4 +530,72 @@ por pruebas automatizadas como en el dispositivo. Continúan pendientes la sínt
 de voz propia de la aplicación, el traslado de las preferencias de accesibilidad al
 almacenamiento local y la revisión del recorrido con lector de pantalla.
 
+## 10. Rediseño completo de la interfaz (17-ago-2026)
+
+La interfaz se rehízo por entero a partir de un prototipo nuevo, entregado como un
+documento autocontenido de diez pantallas que se incorporó al repositorio junto al
+material de diseño anterior. El cambio no fue un ajuste de detalle sino una
+inversión del lenguaje visual: donde antes toda la aplicación se apoyaba sobre un
+azul pleno con tarjetas superpuestas, ahora el fondo es claro y el azul quedó
+reservado para los acentos y las acciones. Cambió también la tipografía, que pasó a
+una familia empaquetada con la aplicación, y el tono de los textos, que abandonó las
+mayúsculas sostenidas en favor de frases breves en segunda persona.
+
+**Tipografía y recursos**. La familia tipográfica del prototipo se incorporó como
+recurso propio en lugar de descargarse en tiempo de ejecución. La razón es de
+accesibilidad antes que estética: una aplicación destinada a personas con
+dificultades de lectura no puede quedar sujeta a que haya conexión para mostrarse
+como fue diseñada. Se verificó previamente que los archivos incluyeran los signos
+del castellano, de modo que las palabras acentuadas y los signos de apertura no
+aparezcan como recuadros vacíos. El logotipo, que en el prototipo anterior no había
+podido aprovecharse por venir sobre fondo oscuro, esta vez sí es utilizable y se
+incorporó en tres densidades.
+
+**Sistema de diseño**. Se reescribieron la paleta, los estilos de texto y las
+medidas, todos tomados del prototipo, y sobre ellos los componentes compartidos:
+botones con cinco variantes de jerarquía y tres disposiciones, tarjetas de dato,
+franjas informativas, campos de formulario y encabezados de pantalla. Las alturas
+del prototipo se aplicaron como mínimos y no como valores fijos, de manera que al
+agrandar la letra del sistema los controles crezcan en lugar de recortar el texto.
+Las barras superior e inferior que aparecen en el prototipo se interpretaron como
+marco del maquetado y no se replicaron, ya que las dibuja el propio sistema
+operativo.
+
+**Los cuatro estados del resultado**. El prototipo describía únicamente el caso
+favorable, aquel en que se leen los tres datos y todos se confirman, mientras que el
+servicio distingue cuatro situaciones posibles. Se resolvió incorporar al servicio
+una clave que resume en un solo valor los dos ejes que ya informaba —cuánto se pudo
+leer y con cuánta certeza— junto con el rótulo escrito que corresponde a cada caso.
+El criterio que ordenó ese reparto es el mismo que ya regía para el texto hablado:
+la redacción de lo que puede afirmarse y lo que no es la parte con consecuencias
+sanitarias y conviene mantenerla en un único lugar, mientras que la presentación
+—el color, el ícono, la disposición— no puede provenir de una respuesta y quedó del
+lado de la aplicación. La aplicación deduce ese valor por su cuenta si el servicio
+no lo envía, de modo que una versión anterior del servidor no deje la pantalla sin
+encabezado. Los cuatro casos quedaron cubiertos por pruebas.
+
+**Cuenta sin barreras**. La invitación a crear una cuenta dejó de ser una pantalla y
+pasó a ser un diálogo que aparece sobre la pantalla principal cuando se toca algo
+que requiere sesión. El cambio refuerza una decisión que el proyecto sostiene desde
+el principio: identificar un medicamento funciona sin cuenta, y el registro no puede
+interponerse en el camino de la función principal. El diálogo ofrece crear la cuenta
+o seguir sin ella, y esa segunda opción devuelve a la persona exactamente adonde
+estaba.
+
+**Verificación**. Se generaron capturas transitorias de cada pantalla, con la
+tipografía real cargada, para compararlas contra el prototipo; luego se eliminaron.
+El procedimiento detectó un defecto que la lectura del código no habría revelado: un
+botón cuyo texto quedaba pintado del mismo tono que su fondo y resultaba por completo
+invisible. La causa era que un estilo con color propio prevalecía sobre el color de
+la variante del botón, de modo que se corrigió en el componente y no en el lugar
+donde se manifestaba, para que el defecto no pudiera repetirse. Las comprobaciones
+existentes se actualizaron a los textos nuevos y se sumaron pruebas del diálogo de
+cuenta y de los cuatro estados del resultado. El análisis estático no reporta
+observaciones y la totalidad de las pruebas se ejecuta correctamente.
+
+**Estado**: las diez pantallas del prototipo están construidas y verificadas por
+pruebas automatizadas. Queda pendiente la revisión en dispositivo y con lector de
+pantalla, además de las decisiones de diseño que el prototipo dejó abiertas y se
+detallan en el registro de trabajo.
+
 ---
