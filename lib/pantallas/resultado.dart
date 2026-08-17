@@ -9,9 +9,17 @@ import '../widgets/tarjeta.dart';
 
 /// Resultado accesible: nunca presenta como cierto un campo no confiable.
 class PantallaResultado extends StatefulWidget {
-  const PantallaResultado({super.key, required this.identificacion});
+  const PantallaResultado({
+    super.key,
+    required this.identificacion,
+    this.puedeAgregarFoto = false,
+  });
 
   final Identificacion identificacion;
+
+  /// Falta algun dato y quedan tomas disponibles: se puede fotografiar otra
+  /// cara del envase y sumarla a lo ya leido. Devuelve `true` al cerrarse.
+  final bool puedeAgregarFoto;
 
   @override
   State<PantallaResultado> createState() => _PantallaResultadoState();
@@ -84,12 +92,30 @@ class _PantallaResultadoState extends State<PantallaResultado> {
                 onPressed: _escuchar,
                 semantica: 'Escuchar de nuevo. Repite el resultado en voz alta.',
               ),
+              // Sumar una foto conserva lo leido; es la accion recomendada.
+              if (widget.puedeAgregarFoto) ...[
+                const SizedBox(height: 12),
+                BotonAlma(
+                  texto: 'AGREGAR OTRA FOTO',
+                  icono: Icons.add_a_photo,
+                  onPressed: () => Navigator.of(context).pop(true),
+                  semantica: 'Agregar otra foto. Fotografía otra cara de la '
+                      'caja y la combina con la anterior, sin perder lo que ya '
+                      'se leyó.',
+                ),
+              ],
               const SizedBox(height: 12),
               BotonAlma(
                 texto: 'VOLVER A ESCANEAR',
                 icono: Icons.photo_camera,
+                estilo: widget.puedeAgregarFoto
+                    ? EstiloBoton.secundario
+                    : EstiloBoton.primario,
                 onPressed: () => Navigator.of(context).pop(),
-                semantica: 'Volver a escanear. Abre la cámara otra vez.',
+                semantica: widget.puedeAgregarFoto
+                    ? 'Volver a escanear. Empieza de nuevo y descarta las '
+                        'fotos anteriores.'
+                    : 'Volver a escanear. Abre la cámara otra vez.',
               ),
               // Sin datos leidos no hay resultado que reportar como erroneo.
               if (id.hayDatos) ...[

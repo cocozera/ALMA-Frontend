@@ -30,8 +30,11 @@ class AlmaApi {
   /// URL base. En el emulador de Android el host es `10.0.2.2`, no `localhost`.
   final String baseUrl;
 
-  /// Espera maxima: identificar corre OCR y modelos, tarda varios segundos.
+  /// Espera maxima para una foto: el OCR y los modelos tardan varios segundos.
   final Duration timeout;
+
+  /// Lo que se estira la espera por cada foto extra de la misma identificacion.
+  static const Duration esperaPorFotoExtra = Duration(seconds: 30);
 
   /// Tope de fotos por identificacion que acepta el backend.
   static const int maxImagenes = 3;
@@ -72,9 +75,12 @@ class AlmaApi {
         contentType: _tipoMedia(imagen.tipo),
       ));
     }
+    // Cada foto agrega proceso: se estira la espera en vez de cortar una
+    // lectura que el backend todavia esta resolviendo.
+    final espera = timeout + esperaPorFotoExtra * (imagenes.length - 1);
     final http.StreamedResponse flujo;
     try {
-      flujo = await peticion.send().timeout(timeout);
+      flujo = await peticion.send().timeout(espera);
     } on TimeoutException {
       throw Exception('El servicio tardo demasiado en responder.');
     }

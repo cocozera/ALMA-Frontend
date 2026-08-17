@@ -31,7 +31,15 @@ class Sesion {
   }
 
   /// Registra una identificacion. Solo se guarda lo que se leyo con confianza.
-  void registrar(Identificacion identificacion) {
-    if (identificacion.hayDatos) _historial.insert(0, identificacion);
+  ///
+  /// Con [reemplaza] sustituye a la ultima registrada en vez de sumar otra
+  /// entrada: es la misma caja, refotografiada para completar lo que faltaba.
+  void registrar(Identificacion identificacion, {bool reemplaza = false}) {
+    if (!identificacion.hayDatos) return;
+    if (reemplaza && _historial.isNotEmpty) {
+      _historial[0] = identificacion;
+      return;
+    }
+    _historial.insert(0, identificacion);
   }
 }
