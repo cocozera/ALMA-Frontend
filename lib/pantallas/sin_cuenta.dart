@@ -5,10 +5,16 @@ import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 
 /// Lo que eligio la persona en el dialogo de cuenta.
-enum OpcionSinCuenta { crearCuenta, seguirSinCuenta }
+enum OpcionSinCuenta { crearCuenta, iniciarSesion, seguirSinCuenta }
 
 const String _cuerpo = 'Podés seguir usando ALMA sin cuenta. Con cuenta se '
     'guarda tu historial de escaneos.';
+
+/// Lo que se lee en voz: incluye las tres salidas, porque quien no ve la
+/// pantalla no puede descubrirlas de otro modo.
+const String _opciones = 'Todavía no tenés cuenta. $_cuerpo '
+    'Tres opciones: crear una cuenta, entrar si ya tenés una, '
+    'o seguir sin cuenta.';
 
 /// Dialogo que explica para que sirve tener cuenta, sin obligar a crearla.
 ///
@@ -38,7 +44,7 @@ class _DialogoSinCuentaState extends State<_DialogoSinCuenta> {
     super.initState();
     // Quien no ve la pantalla necesita enterarse de que se abrio un dialogo.
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => anunciar(context, 'Todavía no tenés cuenta. $_cuerpo'),
+      (_) => anunciar(context, _opciones),
     );
   }
 
@@ -97,6 +103,20 @@ class _DialogoSinCuentaState extends State<_DialogoSinCuenta> {
                               .copyWith(fontWeight: FontWeight.bold, height: 1),
                           onPressed: () =>
                               _elegir(OpcionSinCuenta.crearCuenta),
+                        ),
+                        const SizedBox(height: MedidasAlma.separacion),
+                        // El Figma no ofrecia entrar, y sin esto la pantalla
+                        // de login quedaba sin ninguna puerta de acceso.
+                        BotonAlma(
+                          texto: 'Ya tengo cuenta',
+                          icono: Icons.login,
+                          estilo: EstiloBoton.secundarioAzul,
+                          forma: FormaBoton.filaCentrada,
+                          alto: 72,
+                          estiloTexto: EstilosAlma.botonChico,
+                          onPressed: () =>
+                              _elegir(OpcionSinCuenta.iniciarSesion),
+                          semantica: 'Ya tengo cuenta. Ir a iniciar sesión.',
                         ),
                         const SizedBox(height: MedidasAlma.separacion),
                         BotonAlma(

@@ -126,28 +126,34 @@ class _PantallaOnboardingState extends State<PantallaOnboarding> {
                 ],
               ),
               const SizedBox(height: 20),
-              TarjetaAlma(
-                radio: MedidasAlma.radioTarjetaTexto,
-                padding: const EdgeInsets.all(22),
-                hijo: Text.rich(
-                  TextSpan(
-                    children: [
-                      for (final (texto, negrita) in paso.tramos)
-                        TextSpan(
-                          text: texto,
-                          style: negrita
-                              ? const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: ColoresAlma.navy,
-                                )
-                              : null,
-                        ),
-                    ],
+              // El aviso es largo y no se puede recortar: en pantallas bajas o
+              // con la letra agrandada tiene que poder scrollearse entero.
+              Expanded(
+                child: SingleChildScrollView(
+                  child: TarjetaAlma(
+                    radio: MedidasAlma.radioTarjetaTexto,
+                    padding: const EdgeInsets.all(22),
+                    hijo: Text.rich(
+                      TextSpan(
+                        children: [
+                          for (final (texto, negrita) in paso.tramos)
+                            TextSpan(
+                              text: texto,
+                              style: negrita
+                                  ? const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: ColoresAlma.navy,
+                                    )
+                                  : null,
+                            ),
+                        ],
+                      ),
+                      style: EstilosAlma.cuerpo,
+                    ),
                   ),
-                  style: EstilosAlma.cuerpo,
                 ),
               ),
-              const Spacer(),
+              const SizedBox(height: MedidasAlma.separacion),
               BotonAlma(
                 texto: 'Escuchar',
                 icono: Icons.volume_up,

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alma_frontend/main.dart';
 import 'package:alma_frontend/pantallas/inicio.dart';
+import 'package:alma_frontend/pantallas/onboarding.dart';
 import 'package:flutter/material.dart';
 
 void main() {
@@ -39,7 +40,22 @@ void main() {
 
     expect(find.text('Todavía no\ntenés cuenta'), findsOneWidget);
     expect(find.text('Crear una cuenta'), findsOneWidget);
+    expect(find.text('Ya tengo cuenta'), findsOneWidget);
     expect(find.text('Seguir sin cuenta'), findsOneWidget);
+  });
+
+  testWidgets('desde el dialogo se llega a iniciar sesion',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const MaterialApp(home: PantallaInicio()));
+
+    await tester.tap(find.text('Mi cuenta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ya tengo cuenta'));
+    await tester.pumpAndSettle();
+
+    // Sin esto la pantalla de login queda construida pero inalcanzable.
+    expect(find.text('Iniciar sesión'), findsOneWidget);
+    expect(find.text('Entrar'), findsOneWidget);
   });
 
   testWidgets('sin cuenta, el historial pasa por el mismo dialogo',
@@ -50,6 +66,43 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Todavía no\ntenés cuenta'), findsOneWidget);
+  });
+
+  // El rediseno trae medidas fijas sacadas del prototipo (360x760). En un
+  // equipo mas bajo, o con la letra del sistema agrandada, esas medidas
+  // desbordan y cortan texto. Paso una vez con Inicio y con el onboarding.
+  group('las pantallas entran en un equipo chico', () {
+    Future<void> abrir(WidgetTester tester, Widget pantalla) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(home: pantalla));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('el onboarding', (tester) async {
+      // Un desborde de layout hace fallar la prueba por si solo.
+      await abrir(tester, const PantallaOnboarding());
+      expect(find.text('Entendí, seguir'), findsOneWidget);
+
+      await tester.tap(find.text('Entendí, seguir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Permitir y seguir'), findsOneWidget);
+    });
+
+    testWidgets('inicio', (tester) async {
+      await abrir(tester, const PantallaInicio());
+      expect(find.text('Escanear\nmedicamento'), findsOneWidget);
+      expect(find.text('Mi historial'), findsOneWidget);
+    });
+
+    testWidgets('el dialogo con sus tres opciones', (tester) async {
+      await abrir(tester, const PantallaInicio());
+      await tester.tap(find.text('Mi cuenta'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ya tengo cuenta'), findsOneWidget);
+      expect(find.text('Escuchar opciones'), findsOneWidget);
+    });
   });
 
   testWidgets('seguir sin cuenta cierra el dialogo y deja usar la app',

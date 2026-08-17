@@ -7,6 +7,7 @@ import 'captura.dart';
 import 'crear_cuenta.dart';
 import 'cuenta.dart';
 import 'historial.dart';
+import 'login.dart';
 import 'sin_cuenta.dart';
 
 /// Pantalla principal: una sola accion enorme, el unico gesto imprescindible.
@@ -25,18 +26,29 @@ class _PantallaInicioState extends State<PantallaInicio> {
   }
 
   /// Abre una pantalla que necesita sesion, o explica antes por que hace falta.
+  ///
+  /// Si la persona termina abriendo sesion, se la lleva a donde queria ir en
+  /// primer lugar: haber tocado "Mi historial" y terminar de vuelta en Inicio
+  /// obligaria a rehacer el camino entero.
   Future<void> _conSesion(Widget destino) async {
-    if (Sesion.actual.hayCuenta) {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => destino),
+    if (!Sesion.actual.hayCuenta) {
+      final eleccion = await mostrarSinCuenta(context);
+      if (!mounted || eleccion == null ||
+          eleccion == OpcionSinCuenta.seguirSinCuenta) {
+        return;
+      }
+      final Widget pantalla = eleccion == OpcionSinCuenta.crearCuenta
+          ? const PantallaCrearCuenta()
+          : const PantallaLogin();
+      final abrio = await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(builder: (_) => pantalla),
       );
-      if (mounted) setState(() {});
-      return;
+      if (!mounted) return;
+      setState(() {});
+      if (abrio != true) return;
     }
-    final eleccion = await mostrarSinCuenta(context);
-    if (!mounted || eleccion != OpcionSinCuenta.crearCuenta) return;
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const PantallaCrearCuenta()),
+      MaterialPageRoute<void>(builder: (_) => destino),
     );
     if (mounted) setState(() {});
   }
@@ -78,7 +90,14 @@ class _PantallaInicioState extends State<PantallaInicio> {
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: _escanear,
-                    child: Center(child: _AccionEscanear(onTap: _escanear)),
+                    // El scroll no es para navegar sino para no cortar la
+                    // tarjeta en pantallas bajas o con la letra agrandada:
+                    // mientras entre, queda centrada como en el prototipo.
+                    child: Center(
+                      child: SingleChildScrollView(
+                        child: _AccionEscanear(onTap: _escanear),
+                      ),
+                    ),
                   ),
                 ),
               ),
