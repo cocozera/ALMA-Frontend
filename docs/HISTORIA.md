@@ -402,8 +402,21 @@ acciones disponibles no desborden el diseño en anchos de pantalla reducidos, da
 que esta iteración añadió una acción no prevista en el prototipo original. El
 análisis estático no reporta observaciones.
 
-**Estado**: recorrido de captura múltiple operativo y verificado en dispositivo.
-Continúan pendientes la conexión de la cuenta y el historial con los servicios
+**Decisión sobre su activación**: una vez construido y verificado el recorrido, se
+resolvió no ofrecerlo en esta etapa. La aplicación envía una sola fotografía por
+consulta y, cuando la lectura resulta insatisfactoria, la acción disponible es
+repetir la captura desde cero, que el servicio trata como una consulta enteramente
+independiente. La funcionalidad permanece implementada y cubierta por pruebas,
+gobernada por una única constante que la reactiva sin requerir otros cambios. El
+criterio fue conservar el trabajo, que responde a una limitación real y medida del
+sistema, sin incorporar todavía a la experiencia una decisión adicional para el
+usuario. Como efecto secundario, la indicación del servicio ante una lectura
+parcial —que sugiere repetir la fotografía— vuelve a coincidir exactamente con la
+única acción que la aplicación ofrece.
+
+**Estado**: recorrido de captura múltiple implementado, verificado en dispositivo y
+desactivado deliberadamente a la espera de decidir su incorporación. Continúan
+pendientes la conexión de la cuenta y el historial con los servicios
 correspondientes y la incorporación de la síntesis de voz propia de la aplicación.
 
 ---

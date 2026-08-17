@@ -15,6 +15,13 @@ import '../widgets/botones.dart';
 import '../widgets/marco_escaneo.dart';
 import 'resultado.dart';
 
+/// Envio de varias tomas del mismo envase al backend, que las combina y se
+/// queda con la mejor lectura de cada dato. El recorrido esta implementado y
+/// probado, pero **apagado por decision de producto**: la app manda una sola
+/// foto por consulta y, si la lectura sale mal, se vuelve a escanear de cero.
+/// Poner en `true` para volver a ofrecer la toma adicional, sin mas cambios.
+const bool capturaVariasTomas = false;
+
 /// Camara real: saca la foto, la manda a /identificar y va al resultado.
 class PantallaCaptura extends StatefulWidget {
   const PantallaCaptura({super.key});
@@ -130,7 +137,8 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
           builder: (_) => PantallaResultado(
             identificacion: resultado,
             // Sin nada leido la primera foto no aporta: conviene rehacerla.
-            puedeAgregarFoto: resultado.nivel == NivelLectura.parcial &&
+            puedeAgregarFoto: capturaVariasTomas &&
+                resultado.nivel == NivelLectura.parcial &&
                 tomas.length < AlmaApi.maxImagenes,
           ),
         ),
