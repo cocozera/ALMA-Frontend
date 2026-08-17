@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../diseno/tema.dart';
 
-/// Campo de formulario del prototipo: etiqueta navy y caja celeste redondeada.
-class CampoAlma extends StatelessWidget {
+/// Campo de formulario del rediseno: etiqueta arriba y caja blanca redondeada.
+///
+/// El borde sigue la convencion del prototipo: azul cuando el campo tiene algo
+/// escrito o esta enfocado, celeste cuando esta vacio. Asi se ve de un vistazo
+/// que falta completar.
+class CampoAlma extends StatefulWidget {
   const CampoAlma({
     super.key,
     required this.etiqueta,
@@ -11,9 +15,10 @@ class CampoAlma extends StatelessWidget {
     this.pista,
     this.oculto = false,
     this.tipo = TextInputType.text,
+    this.onEnviar,
   });
 
-  /// Texto que encabeza el campo, por ejemplo "Nombre:".
+  /// Texto que encabeza el campo, por ejemplo "Nombre".
   final String etiqueta;
 
   final TextEditingController controlador;
@@ -21,146 +26,94 @@ class CampoAlma extends StatelessWidget {
   /// Texto de ejemplo dentro de la caja cuando esta vacia.
   final String? pista;
 
-  /// Oculta lo escrito (contrasena).
+  /// Oculta lo escrito (contrasena) y agrega el ojo para revelarlo.
   final bool oculto;
 
   final TextInputType tipo;
 
-  /// Borde de las cajas de texto, compartido con [CampoLectura].
-  static const OutlineInputBorder borde = OutlineInputBorder(
-    borderRadius: BorderRadius.all(Radius.circular(8)),
-    borderSide: BorderSide(color: ColoresAlma.cyan, width: 1.5),
-  );
+  /// Accion del teclado al confirmar.
+  final VoidCallback? onEnviar;
 
-  /// Estilo de la etiqueta que encabeza el campo.
-  static const TextStyle estiloEtiqueta = TextStyle(
-    fontSize: 21,
-    fontWeight: FontWeight.bold,
-    color: ColoresAlma.navy,
-  );
+  @override
+  State<CampoAlma> createState() => _CampoAlmaState();
+}
+
+class _CampoAlmaState extends State<CampoAlma> {
+  final FocusNode _foco = FocusNode();
+  bool _revelado = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _foco.addListener(_alCambiarFoco);
+    widget.controlador.addListener(_alEscribir);
+  }
+
+  @override
+  void dispose() {
+    _foco.removeListener(_alCambiarFoco);
+    widget.controlador.removeListener(_alEscribir);
+    _foco.dispose();
+    super.dispose();
+  }
+
+  void _alCambiarFoco() => setState(() {});
+
+  // El borde depende de si hay texto, asi que hay que redibujar al escribir.
+  void _alEscribir() => setState(() {});
 
   @override
   Widget build(BuildContext context) {
+    final bool activo = _foco.hasFocus || widget.controlador.text.isNotEmpty;
+    final Color colorBorde =
+        activo ? ColoresAlma.azul : ColoresAlma.bordeTarjeta;
+    final OutlineInputBorder borde = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(MedidasAlma.radioCampo),
+      borderSide: BorderSide(color: colorBorde, width: MedidasAlma.borde),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(etiqueta, style: estiloEtiqueta),
-        const SizedBox(height: 8),
+        Text(widget.etiqueta, style: EstilosAlma.etiquetaCampo),
+        const SizedBox(height: 5),
         TextField(
-          controller: controlador,
-          obscureText: oculto,
-          keyboardType: tipo,
-          style: const TextStyle(fontSize: 19, color: ColoresAlma.navy),
+          controller: widget.controlador,
+          focusNode: _foco,
+          obscureText: widget.oculto && !_revelado,
+          keyboardType: widget.tipo,
+          onSubmitted: widget.onEnviar == null ? null : (_) => widget.onEnviar!(),
+          style: EstilosAlma.textoCampo,
           decoration: InputDecoration(
-            hintText: pista,
-            hintStyle: const TextStyle(fontSize: 19, color: Color(0xFF5A6B8C)),
+            hintText: widget.pista,
+            hintStyle: EstilosAlma.textoCampo
+                .copyWith(color: ColoresAlma.grisCampo),
             filled: true,
-            fillColor: ColoresAlma.celeste,
+            fillColor: ColoresAlma.blanco,
+            constraints:
+                const BoxConstraints(minHeight: MedidasAlma.altoCampo),
             contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+                const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             border: borde,
             enabledBorder: borde,
-            focusedBorder: borde.copyWith(
-              borderSide: const BorderSide(color: ColoresAlma.navy, width: 2),
-            ),
+            focusedBorder: borde,
+            suffixIcon: widget.oculto
+                ? IconButton(
+                    icon: Icon(
+                      _revelado
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      color: ColoresAlma.azul,
+                    ),
+                    tooltip: _revelado
+                        ? 'Ocultar la contrasena'
+                        : 'Mostrar la contrasena',
+                    onPressed: () => setState(() => _revelado = !_revelado),
+                  )
+                : null,
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Casilla de opcion del tamano de toque grande que pide la accesibilidad.
-class CasillaAlma extends StatelessWidget {
-  const CasillaAlma({
-    super.key,
-    required this.texto,
-    required this.valor,
-    required this.onChanged,
-    this.semantica,
-  });
-
-  final String texto;
-  final bool valor;
-  final ValueChanged<bool> onChanged;
-
-  /// Descripcion para el lector de pantalla; por defecto se lee [texto].
-  final String? semantica;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      checked: valor,
-      label: semantica ?? texto,
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: () => onChanged(!valor),
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(
-            children: [
-              Checkbox(
-                value: valor,
-                onChanged: (marcado) => onChanged(marcado ?? false),
-                activeColor: ColoresAlma.navy,
-                side: const BorderSide(color: ColoresAlma.navy, width: 2),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  texto,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: ColoresAlma.navy,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Dato de la cuenta mostrado como un campo, pero sin edicion posible.
-class CampoLectura extends StatelessWidget {
-  const CampoLectura({
-    super.key,
-    required this.etiqueta,
-    required this.valor,
-  });
-
-  final String etiqueta;
-  final String valor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: '$etiqueta $valor',
-      excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(etiqueta, style: CampoAlma.estiloEtiqueta),
-          const SizedBox(height: 8),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-            decoration: BoxDecoration(
-              color: ColoresAlma.celeste,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: ColoresAlma.cyan, width: 1.5),
-            ),
-            child: Text(
-              valor,
-              style: const TextStyle(fontSize: 19, color: ColoresAlma.navy),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

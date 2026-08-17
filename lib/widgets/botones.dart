@@ -2,10 +2,41 @@ import 'package:flutter/material.dart';
 
 import '../diseno/tema.dart';
 
-/// Variantes de boton: accion principal, secundaria y destructiva.
-enum EstiloBoton { primario, secundario, destructivo }
+/// Variantes de boton del prototipo, por jerarquia y no por color.
+enum EstiloBoton {
+  /// Relleno azul: accion principal de una pantalla ya resuelta.
+  primario,
 
-/// Boton ancho: alto minimo 60 y letra grande, fijados por accesibilidad.
+  /// Relleno azul oscuro: accion que afirma o avanza (entrar, crear, seguir).
+  afirmativo,
+
+  /// Blanco con borde celeste: accion secundaria.
+  secundario,
+
+  /// Blanco con borde azul: secundaria que necesita mas presencia.
+  secundarioAzul,
+
+  /// Blanco con borde rojo: cancelar, reportar, eliminar.
+  destructivo,
+
+  /// Blanco pleno sin borde visible: para botones apoyados sobre el velo.
+  sobreVelo,
+}
+
+/// Como se acomodan icono y texto dentro del boton.
+enum FormaBoton {
+  /// Icono y texto en fila, pegados a la izquierda. Es la forma mas comun.
+  filaIzquierda,
+
+  /// Icono y texto en fila, centrados. Para botones que van de a pares.
+  filaCentrada,
+
+  /// Icono arriba del texto. Para los pares chicos de Inicio y de captura.
+  columna,
+}
+
+/// Boton del rediseno. El alto sale del prototipo y funciona como minimo:
+/// si la persona agranda la letra del sistema, el boton crece en vez de cortar.
 class BotonAlma extends StatelessWidget {
   const BotonAlma({
     super.key,
@@ -13,18 +44,24 @@ class BotonAlma extends StatelessWidget {
     required this.icono,
     required this.onPressed,
     this.estilo = EstiloBoton.primario,
+    this.forma = FormaBoton.filaIzquierda,
+    this.alto = MedidasAlma.altoBotonGrande,
+    this.estiloTexto = EstilosAlma.botonGrande,
     this.semantica,
   });
 
-  /// Texto visible, ya en mayusculas tal como aparece en el prototipo.
   final String texto;
 
-  final IconData icono;
+  /// En `null` el boton va sin icono.
+  final IconData? icono;
 
   /// Accion del boton. En `null` queda deshabilitado.
   final VoidCallback? onPressed;
 
   final EstiloBoton estilo;
+  final FormaBoton forma;
+  final double alto;
+  final TextStyle estiloTexto;
 
   /// Descripcion para el lector de pantalla; por defecto se lee [texto].
   final String? semantica;
@@ -33,68 +70,156 @@ class BotonAlma extends StatelessWidget {
   Widget build(BuildContext context) {
     final Color fondo;
     final Color contenido;
-    final BorderSide borde;
+    final Color? colorBorde;
     switch (estilo) {
       case EstiloBoton.primario:
-        fondo = ColoresAlma.celeste;
-        contenido = ColoresAlma.navy;
-        borde = const BorderSide(color: ColoresAlma.cyan, width: 1.5);
+        fondo = ColoresAlma.azul;
+        contenido = ColoresAlma.blanco;
+        colorBorde = null;
+      case EstiloBoton.afirmativo:
+        fondo = ColoresAlma.azulOscuro;
+        contenido = ColoresAlma.blanco;
+        colorBorde = null;
       case EstiloBoton.secundario:
         fondo = ColoresAlma.blanco;
-        contenido = ColoresAlma.navy;
-        borde = BorderSide.none;
+        contenido = ColoresAlma.azul;
+        colorBorde = ColoresAlma.bordeBoton;
+      case EstiloBoton.secundarioAzul:
+        fondo = ColoresAlma.blanco;
+        contenido = ColoresAlma.azul;
+        colorBorde = ColoresAlma.azul;
       case EstiloBoton.destructivo:
         fondo = ColoresAlma.blanco;
         contenido = ColoresAlma.rojo;
-        borde = const BorderSide(color: ColoresAlma.rojo, width: 1.5);
+        colorBorde = ColoresAlma.bordeRojo;
+      case EstiloBoton.sobreVelo:
+        fondo = ColoresAlma.blanco;
+        contenido = ColoresAlma.azulOscuro;
+        colorBorde = ColoresAlma.blanco;
     }
+
+    final double medidaIcono = forma == FormaBoton.columna ? 24 : 26;
+    final Widget contenidoBoton = switch (forma) {
+      FormaBoton.columna => Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icono != null) Icon(icono, size: medidaIcono),
+            if (icono != null) const SizedBox(height: 4),
+            Text(texto, style: estiloTexto, textAlign: TextAlign.center),
+          ],
+        ),
+      FormaBoton.filaCentrada => Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icono != null) Icon(icono, size: 22),
+            if (icono != null) const SizedBox(width: 10),
+            Flexible(child: Text(texto, style: estiloTexto)),
+          ],
+        ),
+      FormaBoton.filaIzquierda => Row(
+          children: [
+            if (icono != null) Icon(icono, size: medidaIcono),
+            if (icono != null) const SizedBox(width: 14),
+            Expanded(child: Text(texto, style: estiloTexto)),
+          ],
+        ),
+    };
+
     return Semantics(
       button: true,
       enabled: onPressed != null,
       label: semantica ?? texto,
       excludeSemantics: true,
-      child: ElevatedButton.icon(
+      child: ElevatedButton(
         onPressed: onPressed,
-        icon: Icon(icono, size: 26),
-        label: Text(texto, style: EstilosAlma.boton),
         style: ElevatedButton.styleFrom(
           backgroundColor: fondo,
           foregroundColor: contenido,
-          // Deshabilitado se ve traslucido sobre el azul, no gris.
-          disabledBackgroundColor: fondo.withValues(alpha: 0.35),
-          disabledForegroundColor: contenido.withValues(alpha: 0.45),
+          disabledBackgroundColor: fondo,
+          disabledForegroundColor: contenido.withValues(alpha: 0.4),
           elevation: 0,
-          minimumSize: const Size.fromHeight(60),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-            side: borde,
+          minimumSize: Size.fromHeight(alto),
+          padding: EdgeInsets.symmetric(
+            horizontal: forma == FormaBoton.filaIzquierda ? 22 : 12,
           ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(MedidasAlma.radioBoton),
+            side: colorBorde == null
+                ? BorderSide.none
+                : BorderSide(color: colorBorde, width: MedidasAlma.borde),
+          ),
+        ),
+        child: contenidoBoton,
+      ),
+    );
+  }
+}
+
+/// Boton redondo con un solo icono, como el de escuchar en el historial.
+class BotonCircular extends StatelessWidget {
+  const BotonCircular({
+    super.key,
+    required this.icono,
+    required this.onPressed,
+    required this.semantica,
+    this.medida = 56,
+  });
+
+  final IconData icono;
+  final VoidCallback? onPressed;
+
+  /// Obligatoria: sin texto visible, es lo unico que lee el lector.
+  final String semantica;
+
+  final double medida;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: semantica,
+      excludeSemantics: true,
+      child: SizedBox(
+        width: medida,
+        height: medida,
+        child: ElevatedButton(
+          onPressed: onPressed,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: ColoresAlma.azul,
+            foregroundColor: ColoresAlma.blanco,
+            elevation: 0,
+            padding: EdgeInsets.zero,
+            shape: const CircleBorder(),
+          ),
+          child: Icon(icono, size: medida * 0.46),
         ),
       ),
     );
   }
 }
 
-/// Circulo navy con un signo de exclamacion blanco, usado en los avisos.
-class IconoExclamacion extends StatelessWidget {
-  const IconoExclamacion({super.key, this.tamano = 36});
+/// Circulo de color con un icono blanco adentro, para titulos y estados.
+class InsigniaIcono extends StatelessWidget {
+  const InsigniaIcono({
+    super.key,
+    required this.icono,
+    required this.color,
+    this.medida = 40,
+  });
 
-  final double tamano;
+  final IconData icono;
+  final Color color;
+  final double medida;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: tamano,
-      height: tamano,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Icon(Icons.circle, size: tamano, color: ColoresAlma.navy),
-          Icon(Icons.priority_high,
-              size: tamano * 0.62, color: ColoresAlma.blanco),
-        ],
-      ),
+    return Container(
+      width: medida,
+      height: medida,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      alignment: Alignment.center,
+      child: Icon(icono, size: medida * 0.55, color: ColoresAlma.blanco),
     );
   }
 }
