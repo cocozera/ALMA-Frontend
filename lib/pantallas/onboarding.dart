@@ -1,9 +1,35 @@
 import 'package:flutter/material.dart';
 
+import '../diseno/tema.dart';
 import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/tarjeta.dart';
 import 'inicio.dart';
+
+/// Un paso del onboarding, tal como esta definido en el prototipo.
+class _Paso {
+  const _Paso({
+    required this.titulo,
+    required this.icono,
+    required this.tramos,
+    required this.accion,
+    required this.iconoAccion,
+  });
+
+  final String titulo;
+
+  /// Icono de la insignia redonda que acompana al titulo.
+  final IconData icono;
+
+  /// Texto del aviso partido en tramos; el segundo de cada par va en negrita.
+  final List<(String, bool)> tramos;
+
+  final String accion;
+  final IconData iconoAccion;
+
+  /// Version plana del aviso, que es la que se dice en voz alta.
+  String get textoPlano => tramos.map((t) => t.$1).join();
+}
 
 /// Avisos de alcance y de camara, escuchables, antes de poder escanear.
 class PantallaOnboarding extends StatefulWidget {
@@ -14,19 +40,34 @@ class PantallaOnboarding extends StatefulWidget {
 }
 
 class _PantallaOnboardingState extends State<PantallaOnboarding> {
-  static const String _avisoAlcance =
-      'ALMA es una herramienta de asistencia para la identificación de '
-      'medicamentos. No brinda indicaciones terapéuticas, no sugiere dosis ni '
-      'administración, y no sustituye la consulta con un profesional de la '
-      'salud. Ante cualquier duda, consulte a su médico o farmacéutico.';
+  static const List<_Paso> _pasos = [
+    _Paso(
+      titulo: 'Antes de empezar',
+      icono: Icons.priority_high,
+      tramos: [
+        ('ALMA sirve para ', false),
+        ('identificar', true),
+        (' medicamentos.\n\nNo indica dosis ni tratamiento, y no reemplaza '
+            'la consulta con un profesional de la salud.', false),
+      ],
+      accion: 'Entendí, seguir',
+      iconoAccion: Icons.check,
+    ),
+    _Paso(
+      titulo: 'Permiso de cámara',
+      icono: Icons.photo_camera_outlined,
+      tramos: [
+        ('ALMA usa la cámara para leer el envase.\n\n', false),
+        ('No graba video', true),
+        (' ni guarda las imágenes. Podés quitar el permiso cuando quieras.',
+            false),
+      ],
+      accion: 'Permitir y seguir',
+      iconoAccion: Icons.check,
+    ),
+  ];
 
-  static const String _avisoCamara =
-      'ALMA utiliza la cámara para leer el envase del medicamento. No se graba '
-      'video ni se almacenan las imágenes capturadas. El permiso puede '
-      'desactivarse en cualquier momento desde la configuración del '
-      'dispositivo.';
-
-  int _paso = 0;
+  int _indice = 0;
 
   @override
   void initState() {
@@ -35,13 +76,13 @@ class _PantallaOnboardingState extends State<PantallaOnboarding> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _escuchar());
   }
 
-  String get _texto => _paso == 0 ? _avisoAlcance : _avisoCamara;
+  _Paso get _paso => _pasos[_indice];
 
-  void _escuchar() => anunciar(context, _texto);
+  void _escuchar() => anunciar(context, _paso.textoPlano);
 
   void _continuar() {
-    if (_paso == 0) {
-      setState(() => _paso = 1);
+    if (_indice < _pasos.length - 1) {
+      setState(() => _indice += 1);
       _escuchar();
       return;
     }
@@ -52,27 +93,74 @@ class _PantallaOnboardingState extends State<PantallaOnboarding> {
 
   @override
   Widget build(BuildContext context) {
+    final paso = _paso;
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 40, 20, 24),
+          padding: const EdgeInsets.fromLTRB(
+            MedidasAlma.margen,
+            24,
+            MedidasAlma.margen,
+            10,
+          ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TarjetaAviso(texto: _texto),
+              Row(
+                children: [
+                  InsigniaIcono(icono: paso.icono, color: ColoresAlma.azul),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Paso ${_indice + 1} de ${_pasos.length}',
+                          style: EstilosAlma.paso,
+                        ),
+                        Text(paso.titulo,
+                            style: EstilosAlma.tituloOnboarding),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              TarjetaAlma(
+                radio: MedidasAlma.radioTarjetaTexto,
+                padding: const EdgeInsets.all(22),
+                hijo: Text.rich(
+                  TextSpan(
+                    children: [
+                      for (final (texto, negrita) in paso.tramos)
+                        TextSpan(
+                          text: texto,
+                          style: negrita
+                              ? const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: ColoresAlma.navy,
+                                )
+                              : null,
+                        ),
+                    ],
+                  ),
+                  style: EstilosAlma.cuerpo,
+                ),
+              ),
               const Spacer(),
               BotonAlma(
-                texto: 'ESCUCHAR ANUNCIO',
+                texto: 'Escuchar',
                 icono: Icons.volume_up,
-                estilo: EstiloBoton.secundario,
+                estilo: EstiloBoton.secundarioAzul,
                 onPressed: _escuchar,
-                semantica: 'Escuchar anuncio. Repite el aviso en voz alta.',
+                semantica: 'Escuchar. Repite el aviso en voz alta.',
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: MedidasAlma.separacion),
               BotonAlma(
-                texto: 'ENTENDIDO, CONTINUAR',
-                icono: _paso == 0 ? Icons.check_circle : Icons.shield,
+                texto: paso.accion,
+                icono: paso.iconoAccion,
+                estilo: EstiloBoton.afirmativo,
                 onPressed: _continuar,
-                semantica: 'Entendido, continuar.',
               ),
             ],
           ),
