@@ -94,7 +94,7 @@ class _DialogoSinCuentaState extends State<_DialogoSinCuenta> {
                           estilo: EstiloBoton.afirmativo,
                           alto: MedidasAlma.altoBotonInicio,
                           estiloTexto: EstilosAlma.cuerpoDialogo
-                              .copyWith(fontWeight: FontWeight.bold),
+                              .copyWith(fontWeight: FontWeight.bold, height: 1),
                           onPressed: () =>
                               _elegir(OpcionSinCuenta.crearCuenta),
                         ),

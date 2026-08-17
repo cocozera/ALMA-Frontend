@@ -7,6 +7,7 @@ import '../servicios/api.dart';
 import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/tarjeta.dart';
+import 'captura.dart';
 
 /// Identificaciones guardadas, de GET /usuario/escaneos. Solo existen con
 /// cuenta: sin sesion el backend no guarda nada y no hay historial que ver.
@@ -59,65 +60,9 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
     return 'Tenés $cantidad medicamentos en el historial.';
   }
 
-  Future<void> _borrar(Escaneo escaneo) async {
-    final confirmado = await _confirmar(
-      titulo: '¿Borrar este escaneo?',
-      detalle: textoDeEscaneo(escaneo),
-    );
-    if (confirmado != true || !mounted) return;
-    try {
-      await _sesion.api.borrarEscaneo(escaneo.id);
-      if (!mounted) return;
-      setState(() =>
-          _escaneos = _escaneos.where((item) => item.id != escaneo.id).toList());
-      avisar(context, 'Escaneo borrado.');
-    } on ErrorApi catch (e) {
-      if (!mounted) return;
-      avisar(context, e.mensaje);
-    }
-  }
-
-  Future<void> _vaciar() async {
-    final confirmado = await _confirmar(
-      titulo: '¿Borrar todo el historial?',
-      detalle: 'Se borran los ${_escaneos.length} escaneos guardados. '
-          'No se puede deshacer.',
-    );
-    if (confirmado != true || !mounted) return;
-    try {
-      await _sesion.api.vaciarHistorial();
-      if (!mounted) return;
-      setState(() => _escaneos = const []);
-      avisar(context, 'Se borró todo tu historial.');
-    } on ErrorApi catch (e) {
-      if (!mounted) return;
-      avisar(context, e.mensaje);
-    }
-  }
-
-  Future<bool?> _confirmar({required String titulo, required String detalle}) {
-    return showDialog<bool>(
-      context: context,
-      builder: (contexto) => AlertDialog(
-        backgroundColor: ColoresAlma.blanco,
-        title: Text(titulo, style: const TextStyle(color: ColoresAlma.navy)),
-        content: Text(
-          detalle,
-          style: const TextStyle(fontSize: 18, color: ColoresAlma.navy),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(contexto).pop(false),
-            child: const Text('CANCELAR',
-                style: TextStyle(color: ColoresAlma.navy)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(contexto).pop(true),
-            child:
-                const Text('BORRAR', style: TextStyle(color: ColoresAlma.rojo)),
-          ),
-        ],
-      ),
+  void _escanear() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const PantallaCaptura()),
     );
   }
 
@@ -125,38 +70,39 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(
-                button: true,
-                label: 'Cerrar el historial.',
-                excludeSemantics: true,
-                child: IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close, size: 34),
-                  color: ColoresAlma.navy,
-                ),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                MedidasAlma.margen,
+                14,
+                MedidasAlma.margen,
+                0,
               ),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(4, 8, 0, 18),
-                child: Text('Mi Historial', style: EstilosAlma.titulo),
+              child: EncabezadoPantalla(
+                titulo: 'Mi historial',
+                subtitulo: 'Últimos escaneos',
+                onVolver: () => Navigator.of(context).pop(),
+                semanticaVolver: 'Cerrar el historial.',
               ),
-              Expanded(child: _contenido()),
-              if (_escaneos.isNotEmpty && !_cargando) ...[
-                const SizedBox(height: 16),
-                BotonAlma(
-                  texto: 'BORRAR TODO',
-                  icono: Icons.delete_sweep,
-                  estilo: EstiloBoton.destructivo,
-                  onPressed: _vaciar,
-                  semantica: 'Borrar todo el historial. Pide confirmación.',
-                ),
-              ],
-            ],
-          ),
+            ),
+            Expanded(child: _contenido()),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                MedidasAlma.margen,
+                MedidasAlma.separacion,
+                MedidasAlma.margen,
+                10,
+              ),
+              child: BotonAlma(
+                texto: 'Escanear otro',
+                icono: Icons.photo_camera_outlined,
+                estiloTexto: EstilosAlma.botonMedio,
+                onPressed: _escanear,
+                semantica: 'Escanear otro. Abre la cámara.',
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -165,18 +111,32 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
   Widget _contenido() {
     if (_cargando) {
       return const Center(
-        child: CircularProgressIndicator(color: ColoresAlma.blanco),
+        child: CircularProgressIndicator(color: ColoresAlma.azul),
       );
     }
+    final relleno = const EdgeInsets.fromLTRB(
+      MedidasAlma.margen,
+      18,
+      MedidasAlma.margen,
+      MedidasAlma.separacion,
+    );
     final error = _error;
     if (error != null) {
       return ListView(
+        padding: relleno,
         children: [
-          TarjetaAviso(texto: error),
-          const SizedBox(height: 16),
+          FranjaInfo(
+            texto: error,
+            icono: Icons.priority_high,
+            colorIcono: ColoresAlma.rojo,
+          ),
+          const SizedBox(height: MedidasAlma.separacion),
           BotonAlma(
-            texto: 'REINTENTAR',
+            texto: 'Reintentar',
             icono: Icons.refresh,
+            estilo: EstiloBoton.secundarioAzul,
+            alto: MedidasAlma.altoBotonMedio,
+            estiloTexto: EstilosAlma.botonChico,
             onPressed: _cargar,
             semantica: 'Reintentar. Vuelve a pedir el historial.',
           ),
@@ -184,84 +144,91 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
       );
     }
     if (_escaneos.isEmpty) {
-      return const TarjetaAviso(
-        texto: 'Todavía no escaneaste ningún medicamento.',
+      return ListView(
+        padding: relleno,
+        children: [
+          TarjetaAlma(
+            radio: MedidasAlma.radioTarjetaTexto,
+            padding: const EdgeInsets.all(22),
+            hijo: const Text(
+              'Todavía no escaneaste ningún medicamento.',
+              style: EstilosAlma.cuerpo,
+            ),
+          ),
+        ],
       );
     }
     return RefreshIndicator(
       onRefresh: _cargar,
       child: ListView.separated(
+        padding: relleno,
         itemCount: _escaneos.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 14),
-        itemBuilder: (_, indice) => _TarjetaEscaneo(
-          escaneo: _escaneos[indice],
-          onBorrar: () => _borrar(_escaneos[indice]),
+        separatorBuilder: (_, _) => const SizedBox(
+          height: MedidasAlma.separacion,
         ),
+        itemBuilder: (_, indice) => _TarjetaEscaneo(escaneo: _escaneos[indice]),
       ),
     );
   }
 }
 
-/// Un escaneo del historial: los tres datos, escuchar y borrar.
+/// Un escaneo del historial: fecha, marca, detalle y el boton de escuchar.
 class _TarjetaEscaneo extends StatelessWidget {
-  const _TarjetaEscaneo({required this.escaneo, required this.onBorrar});
+  const _TarjetaEscaneo({required this.escaneo});
 
   final Escaneo escaneo;
-  final VoidCallback onBorrar;
 
   @override
   Widget build(BuildContext context) {
     final resumen = textoDeEscaneo(escaneo);
     final dosisSinConfirmar =
         escaneo.dosis != null && !escaneo.verificado('dosis');
+    // Si no se leyo la marca, el titulo lo ocupa la droga y no se repite abajo.
+    final titulo = escaneo.marca ?? escaneo.droga ?? 'No se pudo leer';
+    final detalle = [
+      if (escaneo.marca != null) escaneo.droga,
+      escaneo.dosis,
+    ].whereType<String>().join(' · ');
+
     return TarjetaAlma(
-      padding: const EdgeInsets.fromLTRB(18, 16, 8, 18),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       hijo: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Semantics(
-              label: resumen,
+              label: '${_fechaRelativa(escaneo.fecha)}. $resumen',
               excludeSemantics: true,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _Dato(etiqueta: 'Nombre Comercial', valor: escaneo.marca),
-                  _Dato(etiqueta: 'Principio Activo', valor: escaneo.droga),
-                  _Dato(
-                    etiqueta: 'Dosis',
-                    valor: escaneo.dosis,
-                    nota: dosisSinConfirmar
-                        ? 'Sin confirmar en el registro oficial'
-                        : null,
+                  Text(
+                    _fechaRelativa(escaneo.fecha),
+                    style: EstilosAlma.etiqueta,
                   ),
+                  const SizedBox(height: 2),
+                  Text(titulo, style: EstilosAlma.itemHistorial),
+                  if (detalle.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(detalle, style: EstilosAlma.detalleHistorial),
+                  ],
+                  // La salvedad viaja pegada al dato: no se puede mostrar una
+                  // dosis sin confirmar como si estuviera confirmada.
+                  if (dosisSinConfirmar) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'Dosis sin confirmar',
+                      style: EstilosAlma.subtitulo,
+                    ),
+                  ],
                 ],
               ),
             ),
           ),
-          Column(
-            children: [
-              Semantics(
-                button: true,
-                label: 'Escuchar este medicamento.',
-                excludeSemantics: true,
-                child: IconButton(
-                  onPressed: () => anunciar(context, resumen),
-                  icon: const Icon(Icons.volume_up, size: 30),
-                  color: ColoresAlma.navy,
-                ),
-              ),
-              Semantics(
-                button: true,
-                label: 'Borrar este escaneo del historial.',
-                excludeSemantics: true,
-                child: IconButton(
-                  onPressed: onBorrar,
-                  icon: const Icon(Icons.delete_outline, size: 28),
-                  color: ColoresAlma.rojo,
-                ),
-              ),
-            ],
+          const SizedBox(width: 14),
+          BotonCircular(
+            icono: Icons.volume_up,
+            onPressed: () => anunciar(context, resumen),
+            semantica: 'Escuchar $titulo.',
           ),
         ],
       ),
@@ -269,47 +236,22 @@ class _TarjetaEscaneo extends StatelessWidget {
   }
 }
 
-/// Etiqueta cyan y valor navy, en el tamano compacto de la lista.
-class _Dato extends StatelessWidget {
-  const _Dato({required this.etiqueta, required this.valor, this.nota});
-
-  final String etiqueta;
-  final String? valor;
-
-  /// Salvedad bajo el dato, por ejemplo una dosis que no figura en el registro.
-  final String? nota;
-
-  @override
-  Widget build(BuildContext context) {
-    final salvedad = nota;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(etiqueta, style: EstilosAlma.etiqueta),
-          Text(
-            valor ?? 'No se pudo leer',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: valor != null
-                  ? ColoresAlma.navy
-                  : ColoresAlma.navy.withValues(alpha: 0.55),
-              fontStyle: valor != null ? FontStyle.normal : FontStyle.italic,
-            ),
-          ),
-          if (salvedad != null)
-            Text(
-              salvedad,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: ColoresAlma.navy.withValues(alpha: 0.7),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+/// Fecha en la forma del prototipo: "Hoy, 9:12", "Ayer, 21:40", "12 ago, 8:05".
+///
+/// Se arma a mano para no sumar `intl` por tres formatos.
+String _fechaRelativa(DateTime? fecha) {
+  if (fecha == null) return 'Sin fecha';
+  const meses = [
+    'ene', 'feb', 'mar', 'abr', 'may', 'jun',
+    'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+  ];
+  final local = fecha.toLocal();
+  final hora = '${local.hour}:${local.minute.toString().padLeft(2, '0')}';
+  final ahora = DateTime.now();
+  final dia = DateTime(local.year, local.month, local.day);
+  final hoy = DateTime(ahora.year, ahora.month, ahora.day);
+  final diferencia = hoy.difference(dia).inDays;
+  if (diferencia == 0) return 'Hoy, $hora';
+  if (diferencia == 1) return 'Ayer, $hora';
+  return '${local.day} ${meses[local.month - 1]}, $hora';
 }

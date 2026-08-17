@@ -173,7 +173,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
                   BotonAlma(
                     texto: 'Crear una cuenta',
                     icono: Icons.person_outline,
-                    estilo: EstiloBoton.secundario,
+                    estilo: EstiloBoton.secundarioOscuro,
                     forma: FormaBoton.filaCentrada,
                     alto: MedidasAlma.altoBotonChico,
                     estiloTexto: EstilosAlma.textoFranja

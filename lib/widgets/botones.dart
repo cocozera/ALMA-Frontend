@@ -13,6 +13,10 @@ enum EstiloBoton {
   /// Blanco con borde celeste: accion secundaria.
   secundario,
 
+  /// Como [secundario] pero con la letra mas oscura: el enlace entre crear
+  /// cuenta e iniciar sesion, que en el prototipo va en azul oscuro.
+  secundarioOscuro,
+
   /// Blanco con borde azul: secundaria que necesita mas presencia.
   secundarioAzul,
 
@@ -84,6 +88,10 @@ class BotonAlma extends StatelessWidget {
         fondo = ColoresAlma.blanco;
         contenido = ColoresAlma.azul;
         colorBorde = ColoresAlma.bordeBoton;
+      case EstiloBoton.secundarioOscuro:
+        fondo = ColoresAlma.blanco;
+        contenido = ColoresAlma.azulOscuro;
+        colorBorde = ColoresAlma.bordeBoton;
       case EstiloBoton.secundarioAzul:
         fondo = ColoresAlma.blanco;
         contenido = ColoresAlma.azul;
@@ -98,6 +106,13 @@ class BotonAlma extends StatelessWidget {
         colorBorde = ColoresAlma.blanco;
     }
 
+    // El color lo manda la variante, no el estilo que llega de afuera: un
+    // estilo con color propio puede pintar el texto del mismo tono que el
+    // fondo y dejarlo invisible.
+    final Color colorTexto =
+        onPressed == null ? contenido.withValues(alpha: 0.4) : contenido;
+    final TextStyle estiloFinal = estiloTexto.copyWith(color: colorTexto);
+
     final double medidaIcono = forma == FormaBoton.columna ? 24 : 26;
     final Widget contenidoBoton = switch (forma) {
       FormaBoton.columna => Column(
@@ -105,7 +120,7 @@ class BotonAlma extends StatelessWidget {
           children: [
             if (icono != null) Icon(icono, size: medidaIcono),
             if (icono != null) const SizedBox(height: 4),
-            Text(texto, style: estiloTexto, textAlign: TextAlign.center),
+            Text(texto, style: estiloFinal, textAlign: TextAlign.center),
           ],
         ),
       FormaBoton.filaCentrada => Row(
@@ -113,14 +128,14 @@ class BotonAlma extends StatelessWidget {
           children: [
             if (icono != null) Icon(icono, size: 22),
             if (icono != null) const SizedBox(width: 10),
-            Flexible(child: Text(texto, style: estiloTexto)),
+            Flexible(child: Text(texto, style: estiloFinal)),
           ],
         ),
       FormaBoton.filaIzquierda => Row(
           children: [
             if (icono != null) Icon(icono, size: medidaIcono),
             if (icono != null) const SizedBox(width: 14),
-            Expanded(child: Text(texto, style: estiloTexto)),
+            Expanded(child: Text(texto, style: estiloFinal)),
           ],
         ),
     };

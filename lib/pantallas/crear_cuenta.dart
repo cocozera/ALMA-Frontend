@@ -181,7 +181,7 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
                   BotonAlma(
                     texto: 'Ya tengo cuenta',
                     icono: Icons.login,
-                    estilo: EstiloBoton.secundario,
+                    estilo: EstiloBoton.secundarioOscuro,
                     forma: FormaBoton.filaCentrada,
                     alto: MedidasAlma.altoBotonChico,
                     estiloTexto: EstilosAlma.textoFranja
