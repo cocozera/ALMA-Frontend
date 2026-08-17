@@ -5,13 +5,13 @@ import '../modelos/sesion.dart';
 import '../servicios/api.dart';
 import '../servicios/voz.dart';
 import '../widgets/botones.dart';
-import '../widgets/campo_texto.dart';
 import '../widgets/tarjeta.dart';
-import 'crear_cuenta.dart';
 import 'historial.dart';
-import 'login.dart';
 
 /// "Mi cuenta": es opcional, pero es lo que hace que el historial se guarde.
+///
+/// Solo se abre con sesion iniciada. Sin cuenta, quien invita a crearla es el
+/// dialogo de Inicio, no esta pantalla.
 class PantallaCuenta extends StatefulWidget {
   const PantallaCuenta({super.key});
 
@@ -23,197 +23,163 @@ class _PantallaCuentaState extends State<PantallaCuenta> {
   final Sesion _sesion = Sesion.actual;
   bool _ocupado = false;
 
-  /// Abre una pantalla de sesion y refresca si volvio con la sesion iniciada.
-  Future<void> _abrirSesion(Widget pantalla) async {
-    final entro = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(builder: (_) => pantalla),
-    );
-    if (mounted && entro == true) setState(() {});
-  }
-
-  void _ir(Widget pantalla) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => pantalla),
-    );
-  }
-
   Future<void> _cerrarSesion() async {
     await _sesion.cerrar();
     if (!mounted) return;
-    setState(() {});
     avisar(context, 'Cerraste la sesión.');
+    // Sin sesion esta pantalla no tiene nada que mostrar.
+    Navigator.of(context).pop();
   }
 
   Future<void> _eliminarCuenta() async {
-    final confirmado = await showDialog<bool>(
-      context: context,
-      builder: (contexto) => AlertDialog(
-        backgroundColor: ColoresAlma.blanco,
-        title: const Text('¿Eliminar la cuenta?',
-            style: TextStyle(color: ColoresAlma.navy)),
-        content: const Text(
-          'Se borran tus datos y todo tu historial. No se puede deshacer.',
-          style: TextStyle(fontSize: 18, color: ColoresAlma.navy),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(contexto).pop(false),
-            child: const Text('CANCELAR',
-                style: TextStyle(color: ColoresAlma.navy)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(contexto).pop(true),
-            child: const Text('ELIMINAR',
-                style: TextStyle(color: ColoresAlma.rojo)),
-          ),
-        ],
-      ),
-    );
+    final confirmado = await _confirmarBaja();
     if (confirmado != true || !mounted) return;
     setState(() => _ocupado = true);
     try {
       await _sesion.eliminarCuenta();
       if (!mounted) return;
-      setState(() {});
       avisar(context, 'Se eliminó tu cuenta y todos tus datos.');
+      Navigator.of(context).pop();
     } on ErrorApi catch (e) {
       // Si el token ya no servia, la cuenta local se cierra igual.
       final vencio = await _sesion.cerrarSiVencio(e);
       if (!mounted) return;
-      setState(() {});
       avisar(context, vencio ? 'Tu sesión ya había vencido.' : e.mensaje);
+      if (vencio) Navigator.of(context).pop();
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          child: Column(
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Semantics(
-                  button: true,
-                  label: 'Volver al inicio.',
-                  excludeSemantics: true,
-                  child: IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.arrow_back, size: 34),
-                    color: ColoresAlma.navy,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: _sesion.hayCuenta ? _conCuenta() : _sinCuenta(),
-              ),
-            ],
-          ),
+  /// Confirmacion propia: el backend borra sin volver a pedir la contrasena.
+  Future<bool?> _confirmarBaja() {
+    return showDialog<bool>(
+      context: context,
+      builder: (contexto) => AlertDialog(
+        backgroundColor: ColoresAlma.blanco,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MedidasAlma.radioDialogo),
         ),
+        title: const Text('¿Eliminar la cuenta?',
+            style: EstilosAlma.tituloDialogo),
+        content: const Text(
+          'Se borran tus datos y todo tu historial. No se puede deshacer.',
+          style: EstilosAlma.cuerpoDialogo,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(contexto).pop(false),
+            child: const Text('Cancelar',
+                style: TextStyle(color: ColoresAlma.azul, fontSize: 17)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(contexto).pop(true),
+            child: const Text('Eliminar',
+                style: TextStyle(color: ColoresAlma.rojo, fontSize: 17)),
+          ),
+        ],
       ),
     );
   }
 
-  /// Estado con cuenta: datos personales, historial y baja.
-  Widget _conCuenta() {
+  @override
+  Widget build(BuildContext context) {
     final perfil = _sesion.perfil;
-    // Va en scroll: son cuatro acciones y en un equipo chico no entran fijas.
-    return ListView(
-      children: [
-        TarjetaAlma(
-          hijo: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const EncabezadoTarjeta(icono: Icons.person, titulo: 'Mi cuenta'),
-              const SizedBox(height: 20),
-              CampoLectura(etiqueta: 'Nombre:', valor: perfil?.nombre ?? ''),
-              const SizedBox(height: 18),
-              CampoLectura(
-                  etiqueta: 'Apellido:', valor: perfil?.apellido ?? ''),
-              const SizedBox(height: 18),
-              CampoLectura(etiqueta: 'Email:', valor: perfil?.email ?? ''),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        BotonAlma(
-          texto: 'MI HISTORIAL',
-          icono: Icons.history,
-          estilo: EstiloBoton.secundario,
-          onPressed: _ocupado ? null : () => _ir(const PantallaHistorial()),
-          semantica: 'Mi historial. Medicamentos escaneados.',
-        ),
-        const SizedBox(height: 12),
-        BotonAlma(
-          texto: 'CERRAR SESIÓN',
-          icono: Icons.logout,
-          onPressed: _ocupado ? null : _cerrarSesion,
-          semantica: 'Cerrar sesión. Tus datos quedan guardados en el servicio.',
-        ),
-        const SizedBox(height: 12),
-        BotonAlma(
-          texto: 'ELIMINAR CUENTA',
-          icono: Icons.delete,
-          estilo: EstiloBoton.destructivo,
-          onPressed: _ocupado ? null : _eliminarCuenta,
-          semantica: 'Eliminar cuenta. Borra tus datos y tu historial, '
-              'sin poder deshacerlo.',
-        ),
-      ],
-    );
-  }
-
-  /// Estado sin cuenta: la app funciona igual, la cuenta es opcional.
-  Widget _sinCuenta() {
-    return ListView(
-      children: [
-        const SizedBox(height: 24),
-        TarjetaAlma(
-          padding: const EdgeInsets.all(24),
-          hijo: Column(
-            children: [
-              const IconoExclamacion(tamano: 66),
-              const SizedBox(height: 20),
-              const Text(
-                'No tienes una cuenta creada',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: ColoresAlma.navy,
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                MedidasAlma.margen,
+                14,
+                MedidasAlma.margen,
+                0,
+              ),
+              child: EncabezadoPantalla(
+                titulo: 'Mi cuenta',
+                onVolver: () => Navigator.of(context).pop(),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  MedidasAlma.margen,
+                  22,
+                  MedidasAlma.margen,
+                  MedidasAlma.separacion,
                 ),
+                children: [
+                  TarjetaDato(
+                    etiqueta: 'Nombre',
+                    valor: perfil?.nombre ?? '',
+                    estiloValor: EstilosAlma.valorCuenta,
+                  ),
+                  const SizedBox(height: MedidasAlma.separacion),
+                  TarjetaDato(
+                    etiqueta: 'Apellido',
+                    valor: perfil?.apellido ?? '',
+                    estiloValor: EstilosAlma.valorCuenta,
+                  ),
+                  const SizedBox(height: MedidasAlma.separacion),
+                  TarjetaDato(
+                    etiqueta: 'Email',
+                    valor: perfil?.email ?? '',
+                    estiloValor: EstilosAlma.valorEmail,
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              const Text(
-                'Escanear funciona sin cuenta. Con cuenta, además, se guarda '
-                'tu historial.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 17, color: ColoresAlma.navy),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                MedidasAlma.margen,
+                0,
+                MedidasAlma.margen,
+                10,
               ),
-              const SizedBox(height: 22),
-              BotonAlma(
-                texto: 'CREAR UNA CUENTA',
-                icono: Icons.person,
-                onPressed: () => _abrirSesion(const PantallaCrearCuenta()),
-                semantica: 'Crear una cuenta.',
+              child: Column(
+                children: [
+                  BotonAlma(
+                    texto: 'Mi historial',
+                    icono: Icons.schedule,
+                    estiloTexto: EstilosAlma.botonMedio,
+                    onPressed: _ocupado
+                        ? null
+                        : () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const PantallaHistorial(),
+                              ),
+                            ),
+                    semantica: 'Mi historial. Medicamentos escaneados.',
+                  ),
+                  const SizedBox(height: MedidasAlma.separacion),
+                  BotonAlma(
+                    texto: 'Cerrar sesión',
+                    icono: Icons.logout,
+                    estilo: EstiloBoton.secundario,
+                    alto: MedidasAlma.altoBotonMedio,
+                    estiloTexto: EstilosAlma.botonChico,
+                    onPressed: _ocupado ? null : _cerrarSesion,
+                    semantica: 'Cerrar sesión. Tus datos quedan guardados en '
+                        'el servicio.',
+                  ),
+                  const SizedBox(height: MedidasAlma.separacion),
+                  BotonAlma(
+                    texto: 'Eliminar cuenta',
+                    icono: Icons.delete_outline,
+                    estilo: EstiloBoton.destructivo,
+                    alto: MedidasAlma.altoBotonMedio,
+                    estiloTexto: EstilosAlma.botonChico,
+                    onPressed: _ocupado ? null : _eliminarCuenta,
+                    semantica: 'Eliminar cuenta. Borra tus datos y tu '
+                        'historial, sin poder deshacerlo.',
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              BotonAlma(
-                texto: 'YA TENGO CUENTA',
-                icono: Icons.login,
-                estilo: EstiloBoton.secundario,
-                onPressed: () => _abrirSesion(const PantallaLogin()),
-                semantica: 'Ya tengo cuenta. Iniciar sesión.',
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

@@ -7,6 +7,7 @@ import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/campo_texto.dart';
 import '../widgets/tarjeta.dart';
+import 'login.dart';
 
 /// Alta de cuenta contra /auth/registro. Devuelve `true` si la sesion quedo
 /// abierta, para que la pantalla que la abrio se actualice.
@@ -20,17 +21,16 @@ class PantallaCrearCuenta extends StatefulWidget {
 class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
   final TextEditingController _nombre = TextEditingController();
   final TextEditingController _apellido = TextEditingController();
-  final TextEditingController _contrasena = TextEditingController();
   final TextEditingController _email = TextEditingController();
-  bool _recordar = false;
+  final TextEditingController _contrasena = TextEditingController();
   bool _enviando = false;
 
   @override
   void dispose() {
     _nombre.dispose();
     _apellido.dispose();
-    _contrasena.dispose();
     _email.dispose();
+    _contrasena.dispose();
     super.dispose();
   }
 
@@ -43,6 +43,17 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
       return 'La contraseña necesita al menos 6 caracteres.';
     }
     return null;
+  }
+
+  /// Lee el formulario en voz alta, diciendo que falta completar.
+  void _escucharFormulario() {
+    final problema = _problema();
+    anunciar(
+      context,
+      'Crear cuenta. Cuatro campos: nombre, apellido, email y contraseña de '
+      'al menos 6 letras. ${problema ?? 'Está todo completo, podés crear la '
+          'cuenta.'}',
+    );
   }
 
   Future<void> _crear() async {
@@ -58,7 +69,10 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
         password: _contrasena.text,
         nombre: _nombre.text.trim(),
         apellido: _apellido.text.trim(),
-        recordar: _recordar,
+        // El rediseno saca la casilla de "recordar mi sesion" y en cambio pone
+        // "Cerrar sesion" en Mi cuenta, que solo tiene sentido si la sesion
+        // sobrevive al cierre de la app.
+        recordar: true,
       );
       if (!mounted) return;
       anunciar(context, 'Cuenta creada. Hola ${Sesion.actual.nombre}.');
@@ -74,89 +88,111 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
     }
   }
 
+  /// Va a iniciar sesion. El prototipo enlaza login con registro pero no al
+  /// revés, y sin esto la pantalla de login quedaria inalcanzable.
+  Future<void> _iniciarSesion() async {
+    final entro = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => const PantallaLogin()),
+    );
+    if (mounted && entro == true) Navigator.of(context).pop(true);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          child: Column(
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Semantics(
-                  button: true,
-                  label: 'Cerrar. Vuelve sin crear la cuenta.',
-                  excludeSemantics: true,
-                  child: IconButton(
-                    onPressed:
-                        _enviando ? null : () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close, size: 34),
-                    color: ColoresAlma.navy,
-                  ),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                MedidasAlma.margen,
+                14,
+                MedidasAlma.margen,
+                0,
+              ),
+              child: EncabezadoPantalla(
+                titulo: 'Crear cuenta',
+                icono: Icons.close,
+                semanticaVolver: 'Cerrar. Vuelve sin crear la cuenta.',
+                onVolver:
+                    _enviando ? null : () => Navigator.of(context).pop(),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  MedidasAlma.margen,
+                  18,
+                  MedidasAlma.margen,
+                  MedidasAlma.separacion,
                 ),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: TarjetaAlma(
-                    hijo: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const EncabezadoTarjeta(
-                          icono: Icons.person,
-                          titulo: 'Crear una cuenta',
-                        ),
-                        const SizedBox(height: 20),
-                        CampoAlma(
-                          etiqueta: 'Nombre:',
-                          controlador: _nombre,
-                          pista: 'Ingresar nombre...',
-                        ),
-                        const SizedBox(height: 18),
-                        CampoAlma(
-                          etiqueta: 'Apellido:',
-                          controlador: _apellido,
-                          pista: 'Ingresar apellido...',
-                        ),
-                        const SizedBox(height: 18),
-                        CampoAlma(
-                          etiqueta: 'Contraseña:',
-                          controlador: _contrasena,
-                          pista: 'Ingresar contraseña...',
-                          oculto: true,
-                        ),
-                        const SizedBox(height: 18),
-                        CampoAlma(
-                          etiqueta: 'Email:',
-                          controlador: _email,
-                          pista: 'Ingresar email...',
-                          tipo: TextInputType.emailAddress,
-                        ),
-                        const SizedBox(height: 14),
-                        CasillaAlma(
-                          texto: 'Recordar mi sesión',
-                          valor: _recordar,
-                          onChanged: (valor) =>
-                              setState(() => _recordar = valor),
-                          semantica: 'Recordar mi sesión. Si la activás no hace '
-                              'falta volver a entrar la próxima vez que abras '
-                              'la aplicación en este teléfono.',
-                        ),
-                      ],
-                    ),
+                children: [
+                  CampoAlma(etiqueta: 'Nombre', controlador: _nombre),
+                  const SizedBox(height: MedidasAlma.separacion),
+                  CampoAlma(
+                    etiqueta: 'Apellido',
+                    controlador: _apellido,
+                    pista: 'Tu apellido',
                   ),
-                ),
+                  const SizedBox(height: MedidasAlma.separacion),
+                  CampoAlma(
+                    etiqueta: 'Email',
+                    controlador: _email,
+                    pista: 'tu@email.com',
+                    tipo: TextInputType.emailAddress,
+                  ),
+                  const SizedBox(height: MedidasAlma.separacion),
+                  CampoAlma(
+                    etiqueta: 'Contraseña',
+                    controlador: _contrasena,
+                    pista: 'Mínimo 6 letras',
+                    oculto: true,
+                    onEnviar: _enviando ? null : _crear,
+                  ),
+                ],
               ),
-              const SizedBox(height: 20),
-              BotonAlma(
-                texto: _enviando ? 'CREANDO...' : 'CREAR CUENTA',
-                icono: Icons.check_circle,
-                onPressed: _enviando ? null : _crear,
-                semantica: 'Crear cuenta con los datos ingresados.',
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                MedidasAlma.margen,
+                0,
+                MedidasAlma.margen,
+                10,
               ),
-            ],
-          ),
+              child: Column(
+                children: [
+                  BotonAlma(
+                    texto: _enviando ? 'Creando...' : 'Crear cuenta',
+                    icono: Icons.check,
+                    estilo: EstiloBoton.afirmativo,
+                    onPressed: _enviando ? null : _crear,
+                    semantica: 'Crear cuenta con los datos ingresados.',
+                  ),
+                  const SizedBox(height: MedidasAlma.separacion),
+                  BotonAlma(
+                    texto: 'Escuchar el formulario',
+                    icono: Icons.volume_up,
+                    estilo: EstiloBoton.secundarioAzul,
+                    alto: MedidasAlma.altoBotonMedio,
+                    estiloTexto: EstilosAlma.botonChico,
+                    onPressed: _escucharFormulario,
+                  ),
+                  const SizedBox(height: MedidasAlma.separacion),
+                  BotonAlma(
+                    texto: 'Ya tengo cuenta',
+                    icono: Icons.login,
+                    estilo: EstiloBoton.secundario,
+                    forma: FormaBoton.filaCentrada,
+                    alto: MedidasAlma.altoBotonChico,
+                    estiloTexto: EstilosAlma.textoFranja
+                        .copyWith(fontWeight: FontWeight.bold),
+                    onPressed: _enviando ? null : _iniciarSesion,
+                    semantica: 'Ya tengo cuenta. Ir a iniciar sesión.',
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
