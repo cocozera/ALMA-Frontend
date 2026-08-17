@@ -7,6 +7,32 @@ import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/tarjeta.dart';
 
+/// Como se presenta cada estado de lectura.
+///
+/// El titulo lo escribe el backend (`titulo_estado`); lo que se decide aca es
+/// el color y el icono, que es lo que ninguna respuesta puede traer. La escala
+/// va de verde a rojo y usa solo colores del prototipo.
+({Color color, IconData icono}) _presentacion(EstadoLectura estado) {
+  return switch (estado) {
+    EstadoLectura.reconocido => (
+        color: ColoresAlma.verde,
+        icono: Icons.check,
+      ),
+    EstadoLectura.sinConfirmar => (
+        color: ColoresAlma.azul,
+        icono: Icons.info_outline,
+      ),
+    EstadoLectura.incompleto => (
+        color: ColoresAlma.azul,
+        icono: Icons.priority_high,
+      ),
+    EstadoLectura.ilegible => (
+        color: ColoresAlma.rojo,
+        icono: Icons.priority_high,
+      ),
+  };
+}
+
 /// Resultado accesible: nunca presenta como cierto un campo no confiable.
 class PantallaResultado extends StatefulWidget {
   const PantallaResultado({
@@ -35,113 +61,193 @@ class _PantallaResultadoState extends State<PantallaResultado> {
 
   void _escuchar() => anunciar(context, textoDeResultado(widget.identificacion));
 
-  /// El reporte queda en la sesion: el envio al backend es un paso posterior.
+  /// El reporte queda en la sesion: no hay endpoint de reporte en el backend.
   void _reportar() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Gracias. El resultado quedó marcado como incorrecto.'),
-      ),
-    );
+    avisar(context, 'Gracias. El resultado quedó marcado como incorrecto.');
   }
 
   @override
   Widget build(BuildContext context) {
     final id = widget.identificacion;
+    final estilo = _presentacion(id.estado);
 
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: ListView(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                MedidasAlma.margen,
+                14,
+                MedidasAlma.margen,
+                14,
+              ),
+              child: Semantics(
+                header: true,
+                label: id.tituloEstado,
+                excludeSemantics: true,
+                child: Row(
                   children: [
-                    if (!id.hayDatos)
-                      TarjetaAviso(texto: textoDeResultado(id))
-                    else ...[
-                      TarjetaDato(
-                          etiqueta: 'NOMBRE COMERCIAL', campo: id.marca),
-                      const SizedBox(height: 14),
-                      TarjetaDato(etiqueta: 'PRINCIPIO ACTIVO', campo: id.droga),
-                      const SizedBox(height: 14),
-                      TarjetaDato(etiqueta: 'DOSIS', campo: id.dosis),
-                      // Primero la salvedad del dato que ya se mostro arriba.
-                      for (final advertencia in id.advertencias) ...[
-                        const SizedBox(height: 14),
-                        TarjetaAviso(texto: advertencia, icono: Icons.info),
-                      ],
-                    ],
-                    // Las alertas piden otra foto: van al final, junto al boton.
-                    if (id.hayDatos)
-                      for (final alerta in id.alertas) ...[
-                        const SizedBox(height: 14),
-                        TarjetaAviso(texto: alerta),
-                      ],
-                    if (kDebugMode) _DebugOcr(id: id),
+                    InsigniaIcono(
+                      icono: estilo.icono,
+                      color: estilo.color,
+                      medida: 30,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        id.tituloEstado,
+                        style: EstilosAlma.estado.copyWith(color: estilo.color),
+                      ),
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
-              // Se ofrece siempre: el pedido de repetir la foto tambien se escucha.
-              BotonAlma(
-                texto: 'ESCUCHAR DE NUEVO',
-                icono: Icons.volume_up,
-                estilo: EstiloBoton.secundario,
-                onPressed: _escuchar,
-                semantica: 'Escuchar de nuevo. Repite el resultado en voz alta.',
-              ),
-              // Sumar una foto conserva lo leido; es la accion recomendada.
-              if (widget.puedeAgregarFoto) ...[
-                const SizedBox(height: 12),
-                BotonAlma(
-                  texto: 'AGREGAR OTRA FOTO',
-                  icono: Icons.add_a_photo,
-                  onPressed: () => Navigator.of(context).pop(true),
-                  semantica: 'Agregar otra foto. Fotografía otra cara de la '
-                      'caja y la combina con la anterior, sin perder lo que ya '
-                      'se leyó.',
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: MedidasAlma.margen,
                 ),
-              ],
-              const SizedBox(height: 12),
-              BotonAlma(
-                texto: 'VOLVER A ESCANEAR',
-                icono: Icons.photo_camera,
-                estilo: widget.puedeAgregarFoto
-                    ? EstiloBoton.secundario
-                    : EstiloBoton.primario,
-                onPressed: () => Navigator.of(context).pop(),
-                semantica: widget.puedeAgregarFoto
-                    ? 'Volver a escanear. Empieza de nuevo y descarta las '
-                        'fotos anteriores.'
-                    : 'Volver a escanear. Abre la cámara otra vez.',
+                children: [
+                  // Sin nada leido las tres tarjetas vacias solo hacen ruido:
+                  // se explica en una sola, con el texto que arma el backend.
+                  if (!id.hayDatos)
+                    TarjetaAlma(
+                      radio: MedidasAlma.radioTarjetaTexto,
+                      padding: const EdgeInsets.all(22),
+                      hijo: Text(
+                        textoDeResultado(id),
+                        style: EstilosAlma.cuerpo,
+                      ),
+                    )
+                  else ...[
+                    _TarjetaCampo(
+                      etiqueta: 'Nombre',
+                      campo: id.marca,
+                      estiloValor: EstilosAlma.valorGrande,
+                    ),
+                    const SizedBox(height: MedidasAlma.separacion),
+                    _TarjetaCampo(
+                      etiqueta: 'Principio activo',
+                      campo: id.droga,
+                      estiloValor: EstilosAlma.valorMedio,
+                    ),
+                    const SizedBox(height: MedidasAlma.separacion),
+                    _TarjetaCampo(
+                      etiqueta: 'Dosis',
+                      campo: id.dosis,
+                      estiloValor: EstilosAlma.valorGrande,
+                    ),
+                  ],
+                  // La salvedad de un dato que si se mostro: no pide otra foto.
+                  for (final advertencia in id.advertencias) ...[
+                    const SizedBox(height: MedidasAlma.separacion),
+                    FranjaInfo(texto: advertencia, icono: Icons.info_outline),
+                  ],
+                  // Las alertas si piden otra foto, por eso van con la camara.
+                  if (id.hayDatos)
+                    for (final alerta in id.alertas) ...[
+                      const SizedBox(height: MedidasAlma.separacion),
+                      FranjaInfo(
+                        texto: alerta,
+                        icono: Icons.photo_camera_outlined,
+                      ),
+                    ],
+                  if (kDebugMode) _DebugOcr(id: id),
+                  const SizedBox(height: MedidasAlma.separacion),
+                ],
               ),
-              // Sin datos leidos no hay resultado que reportar como erroneo.
-              if (id.hayDatos) ...[
-                const SizedBox(height: 12),
-                BotonAlma(
-                  texto: 'REPORTAR RESULTADO',
-                  icono: Icons.close,
-                  estilo: EstiloBoton.destructivo,
-                  onPressed: _reportar,
-                  semantica: 'Reportar resultado. Avisá si la lectura es errónea.',
-                ),
-              ],
-            ],
-          ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                MedidasAlma.margen,
+                0,
+                MedidasAlma.margen,
+                10,
+              ),
+              child: Column(
+                children: [
+                  BotonAlma(
+                    texto: 'Escuchar otra vez',
+                    icono: Icons.volume_up,
+                    estiloTexto: EstilosAlma.botonMedio,
+                    onPressed: _escuchar,
+                    semantica:
+                        'Escuchar otra vez. Repite el resultado en voz alta.',
+                  ),
+                  // Sumar una foto conserva lo leido; es la accion recomendada.
+                  if (widget.puedeAgregarFoto) ...[
+                    const SizedBox(height: MedidasAlma.separacion),
+                    BotonAlma(
+                      texto: 'Agregar otra foto',
+                      icono: Icons.add_a_photo_outlined,
+                      estilo: EstiloBoton.afirmativo,
+                      estiloTexto: EstilosAlma.botonMedio,
+                      onPressed: () => Navigator.of(context).pop(true),
+                      semantica: 'Agregar otra foto. Fotografía otra cara de '
+                          'la caja y la combina con la anterior, sin perder lo '
+                          'que ya se leyó.',
+                    ),
+                  ],
+                  const SizedBox(height: MedidasAlma.separacion),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 13,
+                        child: BotonAlma(
+                          texto: 'Escanear',
+                          icono: Icons.photo_camera_outlined,
+                          estilo: EstiloBoton.secundario,
+                          forma: FormaBoton.filaCentrada,
+                          alto: MedidasAlma.altoBotonMedio,
+                          estiloTexto: EstilosAlma.botonMini,
+                          onPressed: () => Navigator.of(context).pop(),
+                          semantica: widget.puedeAgregarFoto
+                              ? 'Escanear. Empieza de nuevo y descarta las '
+                                  'fotos anteriores.'
+                              : 'Escanear. Abre la cámara otra vez.',
+                        ),
+                      ),
+                      const SizedBox(width: MedidasAlma.separacion),
+                      Expanded(
+                        flex: 10,
+                        child: BotonAlma(
+                          texto: 'Reportar',
+                          icono: Icons.priority_high,
+                          estilo: EstiloBoton.destructivo,
+                          forma: FormaBoton.filaCentrada,
+                          alto: MedidasAlma.altoBotonMedio,
+                          estiloTexto: EstilosAlma.botonMini,
+                          // Sin datos leidos no hay resultado que reportar.
+                          onPressed: id.hayDatos ? _reportar : null,
+                          semantica:
+                              'Reportar. Avisá si la lectura es errónea.',
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Dato identificado; si no tiene valor lo dice, en vez de inventar un dato.
-class TarjetaDato extends StatelessWidget {
-  const TarjetaDato({super.key, required this.etiqueta, required this.campo});
+/// Tarjeta de un dato leido. Si no tiene valor lo dice, en vez de inventarlo.
+class _TarjetaCampo extends StatelessWidget {
+  const _TarjetaCampo({
+    required this.etiqueta,
+    required this.campo,
+    required this.estiloValor,
+  });
 
   final String etiqueta;
   final Campo? campo;
+  final TextStyle estiloValor;
 
   @override
   Widget build(BuildContext context) {
@@ -153,6 +259,7 @@ class TarjetaDato extends StatelessWidget {
         ? '$etiqueta: $valor${sinConfirmar ? ', sin confirmar en el registro '
             'oficial' : ''}'
         : '$etiqueta: no se pudo leer';
+
     return Semantics(
       label: descripcion,
       excludeSemantics: true,
@@ -161,25 +268,21 @@ class TarjetaDato extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(etiqueta, style: EstilosAlma.etiqueta),
-            const SizedBox(height: 6),
+            const SizedBox(height: 2),
             Text(
               leido ? valor : 'No se pudo leer',
-              style: EstilosAlma.valor.copyWith(
-                fontStyle: leido ? FontStyle.normal : FontStyle.italic,
-                color: leido
-                    ? ColoresAlma.navy
-                    : ColoresAlma.navy.withValues(alpha: 0.55),
-              ),
+              style: leido
+                  ? estiloValor
+                  : EstilosAlma.valorMedio.copyWith(
+                      fontStyle: FontStyle.italic,
+                      color: ColoresAlma.grisCampo,
+                    ),
             ),
             if (sinConfirmar) ...[
               const SizedBox(height: 6),
               Text(
                 'Sin confirmar en el registro oficial',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: ColoresAlma.navy.withValues(alpha: 0.7),
-                ),
+                style: EstilosAlma.subtitulo,
               ),
             ],
           ],
@@ -198,14 +301,14 @@ class _DebugOcr extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.only(top: MedidasAlma.separacion),
       child: TarjetaAlma(
         padding: const EdgeInsets.all(12),
         hijo: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'DEBUG · ${id.nivel.name} · OCR '
+              'DEBUG · ${id.estado.clave} · ${id.nivel.name} · OCR '
               '(confianza ${id.confianzaOcr.toStringAsFixed(1)})',
               style: const TextStyle(
                 fontSize: 12,
