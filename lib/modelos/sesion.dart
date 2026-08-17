@@ -5,8 +5,8 @@ import 'cuenta.dart';
 
 /// La sesion de la persona que usa la app.
 ///
-/// El historial y los guardados **no viven aca**: los tiene el backend, atados
-/// a la cuenta, y cada pantalla los pide cuando los necesita. Lo unico que se
+/// El historial **no vive aca**: lo tiene el backend, atado a la cuenta, y
+/// cada pantalla lo pide cuando lo necesita. Lo unico que se
 /// guarda en el telefono es el token, y solo si se pidio expresamente recordar
 /// la sesion. Sin cuenta no se persiste absolutamente nada.
 class Sesion {

@@ -8,7 +8,6 @@ import '../widgets/botones.dart';
 import '../widgets/campo_texto.dart';
 import '../widgets/tarjeta.dart';
 import 'crear_cuenta.dart';
-import 'guardados.dart';
 import 'historial.dart';
 import 'login.dart';
 
@@ -120,7 +119,7 @@ class _PantallaCuentaState extends State<PantallaCuenta> {
     );
   }
 
-  /// Estado con cuenta: datos personales, historial, guardados y baja.
+  /// Estado con cuenta: datos personales, historial y baja.
   Widget _conCuenta() {
     final perfil = _sesion.perfil;
     // Va en scroll: son cuatro acciones y en un equipo chico no entran fijas.
@@ -148,14 +147,6 @@ class _PantallaCuentaState extends State<PantallaCuenta> {
           estilo: EstiloBoton.secundario,
           onPressed: _ocupado ? null : () => _ir(const PantallaHistorial()),
           semantica: 'Mi historial. Medicamentos escaneados.',
-        ),
-        const SizedBox(height: 12),
-        BotonAlma(
-          texto: 'MIS MEDICAMENTOS',
-          icono: Icons.bookmark,
-          estilo: EstiloBoton.secundario,
-          onPressed: _ocupado ? null : () => _ir(const PantallaGuardados()),
-          semantica: 'Mis medicamentos. Los que guardaste para tenerlos a mano.',
         ),
         const SizedBox(height: 12),
         BotonAlma(

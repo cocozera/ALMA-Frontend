@@ -484,8 +484,50 @@ que las pruebas puedan ejecutarse sin él. El análisis estático no reporta
 observaciones.
 
 **Estado**: cuenta, historial y medicamentos guardados conectados y verificados
-contra la base de datos. Continúa pendiente la incorporación de la síntesis de voz
-propia de la aplicación y la revisión del recorrido completo con lector de
-pantalla en dispositivo.
+contra la base de datos, y comprobados a continuación en el dispositivo. La
+sección de medicamentos guardados se retiró pocas horas después, por el motivo
+que se detalla en el apartado siguiente. Continúa pendiente la incorporación de la
+síntesis de voz propia de la aplicación y la revisión del recorrido completo con
+lector de pantalla en dispositivo.
+
+---
+
+## 9. Retiro de la sección de medicamentos guardados (17-ago-2026)
+
+El mismo día en que se conectó la cuenta con la base de datos, el backend eliminó
+la tabla de medicamentos guardados y los tres endpoints que la exponían, que
+pasaron a responder `404`. El motivo registrado en su documentación es que la
+función no correspondía a ningún requerimiento del proyecto ni a ninguna pantalla
+del prototipo de interfaz: se había incorporado por estar disponible en la interfaz
+del servicio, no por responder a una necesidad relevada.
+
+**Alcance del retiro**. Se eliminaron la pantalla correspondiente, el modelo de
+datos, los tres métodos del cliente y la construcción del texto hablado asociado,
+junto con los accesos desde la pantalla de cuenta y desde el resultado de una
+identificación. La pantalla de resultado volvió con ello a no depender de la
+sesión, como estaba antes de la iteración anterior.
+
+**Por qué se eliminó en lugar de desactivarse**. El proyecto ya había optado, ante
+la captura de varias tomas, por conservar el recorrido completo gobernado por una
+constante que permitiera reactivarlo. Aquí se resolvió lo contrario, y la
+diferencia es pertinente: en aquel caso el servicio seguía admitiendo la función y
+lo que estaba en discusión era una decisión de producto reversible, mientras que
+aquí no existen ni la tabla ni las rutas que pudieran sostener la pantalla.
+Conservarla desactivada habría dejado código imposible de reactivar sin trabajo
+previo del lado del servidor, que es precisamente lo que el criterio de conservar
+buscaba evitar.
+
+**Verificación**. Se conservaron dos comprobaciones destinadas a que la decisión no
+se revierta por descuido: una que fija que la acción de guardar no reaparezca en la
+pantalla de resultado, y otra, contra el servicio real, que confirma la respuesta
+`404` de las rutas retiradas. Esta última cumple además una función informativa: si
+la funcionalidad volviera a ofrecerse del lado del servidor, la comprobación
+fallaría y lo haría explícito. El análisis estático no reporta observaciones y la
+totalidad de las pruebas se ejecuta correctamente contra el servicio actualizado.
+
+**Estado**: cuenta e historial conectados con la base de datos y verificados tanto
+por pruebas automatizadas como en el dispositivo. Continúan pendientes la síntesis
+de voz propia de la aplicación, el traslado de las preferencias de accesibilidad al
+almacenamiento local y la revisión del recorrido con lector de pantalla.
 
 ---

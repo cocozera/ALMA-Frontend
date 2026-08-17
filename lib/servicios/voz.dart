@@ -53,13 +53,6 @@ String textoDeEscaneo(Escaneo escaneo) {
       : datos;
 }
 
-/// Lo que se dice al repetir un medicamento de "mis medicamentos".
-String textoDeGuardado(Guardado guardado) => _datos(
-      marca: guardado.marca,
-      droga: guardado.droga,
-      dosis: guardado.dosis,
-    );
-
 /// Enumera unicamente los campos que se pudieron leer.
 String _datos({String? marca, String? droga, String? dosis}) {
   final partes = <String>[];

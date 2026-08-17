@@ -90,13 +90,7 @@ void main() {
       expect(texto, isNot(contains('intentar')));
     });
 
-    test('un guardado y un perfil', () {
-      final guardado = Guardado.desdeJson(jsonDecode('''
-      {"id": 5, "marca": "IBUPIRAC", "droga": "ibuprofeno", "dosis": "600 mg",
-       "creado_en": "2026-08-16T17:20:00-03:00"}''') as Map<String, dynamic>);
-      expect(guardado.id, 5);
-      expect(textoDeGuardado(guardado), contains('IBUPIRAC'));
-
+    test('un perfil', () {
       final perfil = Perfil.desdeJson(jsonDecode('''
       {"id": 1, "email": "ramiro@uade.edu.ar", "nombre": "Ramiro",
        "apellido": "Lanci"}''') as Map<String, dynamic>);
@@ -179,13 +173,18 @@ void main() {
       expect(backend.cuerpo?['nombre'], 'Ramiro');
     });
 
-    test('guardar dos veces lo mismo se distingue del resto de los errores',
+    test('un email ya registrado se distingue del resto de los errores',
         () async {
       backend.responder = (_) => _Respuesta(409, {'detail': 'ya existe'});
-      final api = AlmaApi(baseUrl: backend.url)..token = 'un-token';
+      final api = AlmaApi(baseUrl: backend.url);
 
       await expectLater(
-        api.guardar(marca: 'IBUPIRAC', droga: 'ibuprofeno', dosis: '600 mg'),
+        api.registrar(
+          email: 'ramiro@uade.edu.ar',
+          password: 'secreta123',
+          nombre: 'Ramiro',
+          apellido: 'Lanci',
+        ),
         throwsA(isA<ErrorApi>()
             .having((e) => e.yaExiste, 'yaExiste', isTrue)
             .having((e) => e.sesionVencida, 'sesionVencida', isFalse)),
@@ -303,10 +302,7 @@ void main() {
     });
   });
 
-  group('guardar desde el resultado', () {
-    late _Backend backend;
-
-    /// Un resultado completo, que es cuando tiene sentido guardarlo.
+  group('el resultado no ofrece guardar', () {
     const id = Identificacion(
       confiable: true,
       nivel: NivelLectura.completo,
@@ -321,77 +317,16 @@ void main() {
       advertencias: [],
     );
 
-    setUp(() async {
-      backend = await _Backend.arrancar();
-      SharedPreferences.setMockInitialValues({});
-      Sesion.actual.api = AlmaApi(baseUrl: backend.url);
-      await Sesion.actual.cerrar();
-    });
-
-    tearDown(() async {
-      await Sesion.actual.cerrar();
-      backend.cerrar();
-    });
-
-    /// Deja la sesion iniciada antes de construir la pantalla.
-    ///
-    /// Va dentro de `runAsync` a proposito: en un `testWidgets` el reloj es
-    /// simulado, y una consulta HTTP de verdad no completaria nunca.
-    Future<void> conSesion(WidgetTester tester) async {
-      backend.responder = (peticion) => peticion.uri.path == '/usuario/perfil'
-          ? _Respuesta(200, {
-              'id': 1,
-              'email': 'ramiro@uade.edu.ar',
-              'nombre': 'Ramiro',
-              'apellido': 'Lanci',
-            })
-          : _Respuesta(200, {'access_token': 'token-de-prueba'});
-      await tester.runAsync(() => Sesion.actual
-          .iniciar(email: 'ramiro@uade.edu.ar', password: 'secreta123'));
-    }
-
-    Future<void> abrir(WidgetTester tester, {bool puedeAgregarFoto = false}) {
-      return tester.pumpWidget(MaterialApp(
-        home: PantallaResultado(
-          identificacion: id,
-          puedeAgregarFoto: puedeAgregarFoto,
-        ),
-      ));
-    }
-
-    testWidgets('sin cuenta no se ofrece guardar: no hay donde', (tester) async {
-      await abrir(tester);
-      await tester.pumpAndSettle();
-
-      expect(find.text('GUARDAR'), findsNothing);
-    });
-
-    testWidgets('con cuenta se ofrece guardar', (tester) async {
-      await conSesion(tester);
-      await abrir(tester);
-      await tester.pumpAndSettle();
-
-      expect(find.text('GUARDAR'), findsOneWidget);
-    });
-
-    testWidgets('los cinco botones entran en una pantalla chica',
+    testWidgets('"mis medicamentos" ya no existe en ningun estado',
         (tester) async {
-      // El caso peor: sesion iniciada, resultado parcial y multi-toma activa.
-      tester.view.physicalSize = const Size(320, 568);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await conSesion(tester);
-
-      await abrir(tester, puedeAgregarFoto: true);
+      await tester.pumpWidget(
+          const MaterialApp(home: PantallaResultado(identificacion: id)));
       await tester.pumpAndSettle();
 
-      // Un desborde de layout falla el test por si solo; esto fija que ademas
-      // las cinco acciones sigan alcanzables.
-      expect(find.text('ESCUCHAR DE NUEVO'), findsOneWidget);
-      expect(find.text('GUARDAR'), findsOneWidget);
-      expect(find.text('AGREGAR OTRA FOTO'), findsOneWidget);
-      expect(find.text('VOLVER A ESCANEAR'), findsOneWidget);
-      expect(find.text('REPORTAR RESULTADO'), findsOneWidget);
+      // El backend eliminó /usuario/guardados: no hay donde guardar nada, ni
+      // con sesion iniciada. Este caso evita que el boton vuelva por descuido.
+      expect(find.text('GUARDAR'), findsNothing);
+      expect(find.text('GUARDADO'), findsNothing);
     });
   });
 }
