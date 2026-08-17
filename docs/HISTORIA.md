@@ -280,3 +280,143 @@ construidas y navegables. Resta conectar la cuenta y el historial con el servici
 incorporar la síntesis de voz propia de la aplicación.
 
 ---
+
+## 6. Adaptación al nuevo contrato de identificación (15-ago-2026)
+
+**Contexto**: el servicio de identificación incorporó una versión revisada de su
+modelo y, con ella, una respuesta más expresiva. El trabajo se realizó sobre una
+rama independiente, de modo que la versión en funcionamiento permaneciera intacta
+mientras se validaba la nueva integración.
+
+**El cambio conceptual**: la respuesta pasó a distinguir dos ejes que antes estaban
+confundidos en un único indicador de confiabilidad. El primero, cuánto se logró
+leer del envase, expresado en un nivel de lectura que puede ser completo, parcial
+o insuficiente. El segundo, con cuánta certeza puede afirmarse lo leído. Ambos son
+independientes: es posible haber leído los tres datos y aun así no poder confirmar
+la dosis contra el registro oficial. La distinción importa porque cada eje pide una
+acción distinta del usuario, y confundirlos llevaba a pedir una nueva fotografía en
+situaciones donde el dato ya era correcto.
+
+**Separación entre falta de dato y falta de confirmación**: consecuentemente, los
+mensajes del servicio se dividieron en dos conjuntos con consecuencias opuestas.
+Las alertas indican que falta un dato y la acción que corresponde es repetir la
+captura. Las advertencias indican que el dato está presente pero no pudo
+contrastarse con el registro, y la acción correcta es comunicarlo junto con esa
+salvedad, sin repetir la fotografía. La aplicación los presenta de forma
+diferenciada y ubica las advertencias inmediatamente debajo del dato que califican,
+mientras que las alertas se sitúan junto a la acción de volver a capturar.
+
+**Criterio sobre datos no confirmados**: se adoptó la política del servicio de
+informar la dosis leída aunque no figure en el registro oficial disponible, dejando
+constancia explícita de esa limitación tanto en pantalla como en la descripción que
+recibe el lector de pantalla. El registro de referencia presenta ausencias
+conocidas, y descartar esas lecturas suprimía información correcta de medicamentos
+reales. La salvedad se comunica; el dato no se oculta.
+
+**Centralización del texto hablado**: la respuesta incorporó un texto ya redactado
+para ser verbalizado, que combina los datos leídos con sus salvedades y expande las
+unidades a su forma hablada, de modo que la síntesis de voz no pronuncie las
+abreviaturas como letras sueltas. La aplicación adoptó ese texto como fuente
+principal de su salida por voz. La decisión tiene una justificación de seguridad:
+la determinación de qué puede afirmarse y qué no es la parte del sistema con riesgo
+sanitario, y concentrarla en un único lugar evita que la salvedad se pierda por una
+omisión del cliente. El armado propio se conservó como respaldo para el caso de que
+la respuesta no incluya ese texto.
+
+**Excepción en el historial**: se detectó que ese texto no es apropiado para repetir
+una identificación ya guardada, porque incluye indicaciones de volver a fotografiar
+el envase, instrucción sin sentido sobre un escaneo realizado tiempo atrás. El
+historial conserva por lo tanto un armado propio, que enuncia los datos junto con
+sus advertencias pero omite los pedidos de nueva captura.
+
+**Verificación**: se incorporaron pruebas automatizadas que utilizan como casos las
+respuestas reales documentadas por el servicio, cubriendo las cuatro situaciones
+previstas: lectura completa y confirmada, completa sin confirmar, parcial e
+insuficiente. Estas pruebas operan como contrato verificable entre los dos
+componentes del sistema: un cambio en la forma de la respuesta las hace fallar. Se
+añadió además el caso de una respuesta emitida por la versión anterior del
+servicio, comprobando que la aplicación sigue funcionando contra ella sin inventar
+salvedades inexistentes.
+
+**Estado**: aplicación integrada con la nueva respuesta del servicio. El análisis
+estático no reporta observaciones y las pruebas automatizadas se ejecutan con éxito.
+
+---
+
+## 7. Captura de varias tomas del mismo envase (16-ago-2026)
+
+**Problema**: los tres datos rara vez son legibles en una sola fotografía. La marca
+figura habitualmente en el frente del envase y la fórmula en un lateral, de modo que
+una única toma impone un techo estructural: sobre el conjunto de prueba de 94
+fotografías, la identificación completa a partir de una sola captura no supera el
+24 %, y la lectura parcial es el resultado más frecuente, con 61 casos. El servicio
+incorporó la posibilidad de recibir hasta tres fotografías del mismo envase y
+combinar la mejor lectura de cada dato, lo que traslada a la aplicación la decisión
+de cómo solicitar esas tomas adicionales.
+
+**Decisión de diseño**: se evaluaron dos alternativas. La primera consistía en
+retener al usuario en la pantalla de captura solicitando una segunda fotografía
+cuando la lectura resultara parcial. La segunda, la adoptada, presenta el resultado
+parcial y ofrece allí la posibilidad de sumar una toma. Se optó por la segunda
+porque la primera oculta la información ya obtenida y traslada la decisión a la
+aplicación: una persona que no ve la pantalla quedaría sujeta a un pedido de nueva
+fotografía sin conocer antes qué se logró leer. El criterio del proyecto es que el
+usuario escuche primero lo obtenido y decida después si desea completarlo.
+
+**Comportamiento**: cuando la lectura es parcial y restan tomas disponibles, la
+pantalla de resultado ofrece agregar una fotografía. Al aceptar, la aplicación
+regresa a la cámara conservando las tomas anteriores y envía el conjunto completo,
+en lugar de reemplazar lo ya capturado. La acción alternativa descarta lo acumulado
+y comienza de nuevo, prevista para el caso de haber fotografiado un envase
+equivocado. Ambas acciones exponen al lector de pantalla una descripción que
+explica esa diferencia, que no es evidente en el texto visible de los botones.
+
+**Guía de la segunda toma**: al regresar a la cámara, la aplicación anuncia por voz
+qué debe fotografiarse a continuación, indicando el lateral del envase, donde
+habitualmente se imprime la fórmula. Sin ese anuncio, una persona que no ve la
+pantalla regresaría a la cámara sin saber que debe realizar otra captura ni de qué
+parte del envase. La indicación se muestra además en pantalla.
+
+**Casos en que no se ofrece**: la incorporación de tomas se ofrece únicamente ante
+una lectura parcial. Cuando la lectura resulta insuficiente, la primera fotografía
+no aporta información aprovechable y conviene rehacerla en lugar de acumularla,
+evitando además el costo de procesamiento que cada imagen adicional supone.
+
+**Integridad de lo acumulado**: una toma se incorpora al conjunto únicamente después
+de que el servicio haya respondido. De ese modo, una fotografía cuyo envío falla no
+queda registrada para el intento siguiente, mientras que las tomas previas se
+conservan y no se pierden por un error de comunicación. La espera máxima se extiende
+en función de la cantidad de imágenes, para no interrumpir una lectura que el
+servicio todavía está resolviendo.
+
+**Corrección en el historial**: el registro de identificaciones pasó a contemplar
+que varias lecturas sucesivas pueden corresponder al mismo envase. Anteriormente,
+cada envío generaba una entrada propia, de modo que completar una lectura parcial
+producía dos escaneos aparentemente distintos del mismo medicamento. La entrada
+correspondiente se actualiza ahora en lugar de duplicarse.
+
+**Verificación**: las pruebas automatizadas cubren que la incorporación de tomas se
+ofrezca solo ante lectura parcial, que la respuesta de la pantalla de resultado
+distinga conservar de descartar, que el historial no duplique el envase y que las
+acciones disponibles no desborden el diseño en anchos de pantalla reducidos, dado
+que esta iteración añadió una acción no prevista en el prototipo original. El
+análisis estático no reporta observaciones.
+
+**Decisión sobre su activación**: una vez construido y verificado el recorrido, se
+resolvió no ofrecerlo en esta etapa. La aplicación envía una sola fotografía por
+consulta y, cuando la lectura resulta insatisfactoria, la acción disponible es
+repetir la captura desde cero, que el servicio trata como una consulta enteramente
+independiente. La funcionalidad permanece implementada y cubierta por pruebas,
+gobernada por una única constante que la reactiva sin requerir otros cambios. El
+criterio fue conservar el trabajo, que responde a una limitación real y medida del
+sistema, sin incorporar todavía a la experiencia una decisión adicional para el
+usuario. Como efecto secundario, la indicación del servicio ante una lectura
+parcial —que sugiere repetir la fotografía— vuelve a coincidir exactamente con la
+única acción que la aplicación ofrece.
+
+**Estado**: recorrido de captura múltiple implementado, verificado en dispositivo y
+desactivado deliberadamente a la espera de decidir su incorporación. Continúan
+pendientes la conexión de la cuenta y el historial con los servicios
+correspondientes y la incorporación de la síntesis de voz propia de la aplicación.
+
+---

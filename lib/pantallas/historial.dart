@@ -60,20 +60,9 @@ class _Escaneo extends StatelessWidget {
 
   final Identificacion identificacion;
 
-  /// Arma el texto a leer en voz alta con lo que se pudo identificar.
-  String _resumen() {
-    final partes = <String>[];
-    final marca = identificacion.marca?.valor;
-    final droga = identificacion.droga?.valor;
-    final dosis = identificacion.dosis?.valor;
-    if (marca != null) partes.add('Marca $marca');
-    if (droga != null) partes.add('droga $droga');
-    if (dosis != null) partes.add('dosis $dosis');
-    return '${partes.join(', ')}.';
-  }
-
   @override
   Widget build(BuildContext context) {
+    final resumen = textoDeHistorial(identificacion);
     return TarjetaAlma(
       padding: const EdgeInsets.fromLTRB(18, 16, 8, 18),
       hijo: Row(
@@ -81,7 +70,7 @@ class _Escaneo extends StatelessWidget {
         children: [
           Expanded(
             child: Semantics(
-              label: _resumen(),
+              label: resumen,
               excludeSemantics: true,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -102,7 +91,7 @@ class _Escaneo extends StatelessWidget {
             label: 'Escuchar este medicamento.',
             excludeSemantics: true,
             child: IconButton(
-              onPressed: () => anunciar(context, _resumen()),
+              onPressed: () => anunciar(context, resumen),
               icon: const Icon(Icons.volume_up, size: 30),
               color: ColoresAlma.navy,
             ),

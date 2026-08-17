@@ -9,9 +9,17 @@ import '../widgets/tarjeta.dart';
 
 /// Resultado accesible: nunca presenta como cierto un campo no confiable.
 class PantallaResultado extends StatefulWidget {
-  const PantallaResultado({super.key, required this.identificacion});
+  const PantallaResultado({
+    super.key,
+    required this.identificacion,
+    this.puedeAgregarFoto = false,
+  });
 
   final Identificacion identificacion;
+
+  /// Falta algun dato y quedan tomas disponibles: se puede fotografiar otra
+  /// cara del envase y sumarla a lo ya leido. Devuelve `true` al cerrarse.
+  final bool puedeAgregarFoto;
 
   @override
   State<PantallaResultado> createState() => _PantallaResultadoState();
@@ -25,21 +33,7 @@ class _PantallaResultadoState extends State<PantallaResultado> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _escuchar());
   }
 
-  /// Construye el texto a comunicar por voz segun lo que se pudo leer.
-  String _resumen() {
-    final id = widget.identificacion;
-    final partes = <String>[];
-    if (id.marca?.valor != null) partes.add('Marca ${id.marca!.valor}');
-    if (id.droga?.valor != null) partes.add('droga ${id.droga!.valor}');
-    if (id.dosis?.valor != null) partes.add('dosis ${id.dosis!.valor}');
-    if (partes.isEmpty) {
-      return 'No se pudo leer con claridad. Volvé a intentar la captura.';
-    }
-    final texto = '${partes.join(', ')}.';
-    return id.confiable ? texto : '$texto ${id.alertas.join(' ')}';
-  }
-
-  void _escuchar() => anunciar(context, _resumen());
+  void _escuchar() => anunciar(context, textoDeResultado(widget.identificacion));
 
   /// El reporte queda en la sesion: el envio al backend es un paso posterior.
   void _reportar() {
@@ -53,9 +47,6 @@ class _PantallaResultadoState extends State<PantallaResultado> {
   @override
   Widget build(BuildContext context) {
     final id = widget.identificacion;
-    final sinLectura = id.marca?.valor == null &&
-        id.droga?.valor == null &&
-        id.dosis?.valor == null;
 
     return Scaffold(
       body: SafeArea(
@@ -67,59 +58,76 @@ class _PantallaResultadoState extends State<PantallaResultado> {
               Expanded(
                 child: ListView(
                   children: [
-                    if (sinLectura)
-                      TarjetaAviso(
-                        texto: id.alertas.isNotEmpty
-                            ? id.alertas.first
-                            : 'No se pudo leer con claridad. Volvé a intentar.',
-                      )
+                    if (!id.hayDatos)
+                      TarjetaAviso(texto: textoDeResultado(id))
                     else ...[
                       TarjetaDato(
-                        etiqueta: 'NOMBRE COMERCIAL',
-                        valor: id.marca?.valor,
-                      ),
+                          etiqueta: 'NOMBRE COMERCIAL', campo: id.marca),
                       const SizedBox(height: 14),
-                      TarjetaDato(
-                        etiqueta: 'PRINCIPIO ACTIVO',
-                        valor: id.droga?.valor,
-                      ),
+                      TarjetaDato(etiqueta: 'PRINCIPIO ACTIVO', campo: id.droga),
                       const SizedBox(height: 14),
-                      TarjetaDato(etiqueta: 'DOSIS', valor: id.dosis?.valor),
-                      if (!id.confiable)
-                        for (final alerta in id.alertas) ...[
-                          const SizedBox(height: 14),
-                          TarjetaAviso(texto: alerta),
-                        ],
+                      TarjetaDato(etiqueta: 'DOSIS', campo: id.dosis),
+                      // Primero la salvedad del dato que ya se mostro arriba.
+                      for (final advertencia in id.advertencias) ...[
+                        const SizedBox(height: 14),
+                        TarjetaAviso(texto: advertencia, icono: Icons.info),
+                      ],
                     ],
+                    // Las alertas piden otra foto: van al final, junto al boton.
+                    if (id.hayDatos)
+                      for (final alerta in id.alertas) ...[
+                        const SizedBox(height: 14),
+                        TarjetaAviso(texto: alerta),
+                      ],
                     if (kDebugMode) _DebugOcr(id: id),
                   ],
                 ),
               ),
               const SizedBox(height: 18),
-              if (!sinLectura) ...[
-                BotonAlma(
-                  texto: 'ESCUCHAR DE NUEVO',
-                  icono: Icons.volume_up,
-                  estilo: EstiloBoton.secundario,
-                  onPressed: _escuchar,
-                  semantica: 'Escuchar de nuevo. Repite el resultado en voz alta.',
-                ),
+              // Se ofrece siempre: el pedido de repetir la foto tambien se escucha.
+              BotonAlma(
+                texto: 'ESCUCHAR DE NUEVO',
+                icono: Icons.volume_up,
+                estilo: EstiloBoton.secundario,
+                onPressed: _escuchar,
+                semantica: 'Escuchar de nuevo. Repite el resultado en voz alta.',
+              ),
+              // Sumar una foto conserva lo leido; es la accion recomendada.
+              if (widget.puedeAgregarFoto) ...[
                 const SizedBox(height: 12),
+                BotonAlma(
+                  texto: 'AGREGAR OTRA FOTO',
+                  icono: Icons.add_a_photo,
+                  onPressed: () => Navigator.of(context).pop(true),
+                  semantica: 'Agregar otra foto. Fotografía otra cara de la '
+                      'caja y la combina con la anterior, sin perder lo que ya '
+                      'se leyó.',
+                ),
               ],
+              const SizedBox(height: 12),
               BotonAlma(
                 texto: 'VOLVER A ESCANEAR',
                 icono: Icons.photo_camera,
+                estilo: widget.puedeAgregarFoto
+                    ? EstiloBoton.secundario
+                    : EstiloBoton.primario,
                 onPressed: () => Navigator.of(context).pop(),
-                semantica: 'Volver a escanear. Abre la cámara otra vez.',
+                semantica: widget.puedeAgregarFoto
+                    ? 'Volver a escanear. Empieza de nuevo y descarta las '
+                        'fotos anteriores.'
+                    : 'Volver a escanear. Abre la cámara otra vez.',
               ),
-              const SizedBox(height: 12),
-              BotonAlma(
-                texto: 'REPORTAR RESULTADO',
-                icono: Icons.close,
-                estilo: EstiloBoton.destructivo,
-                onPressed: _reportar,
-                semantica: 'Reportar resultado. Avisá si la lectura es errónea.',
-              ),
+              // Sin datos leidos no hay resultado que reportar como erroneo.
+              if (id.hayDatos) ...[
+                const SizedBox(height: 12),
+                BotonAlma(
+                  texto: 'REPORTAR RESULTADO',
+                  icono: Icons.close,
+                  estilo: EstiloBoton.destructivo,
+                  onPressed: _reportar,
+                  semantica: 'Reportar resultado. Avisá si la lectura es errónea.',
+                ),
+              ],
             ],
           ),
         ),
@@ -128,18 +136,23 @@ class _PantallaResultadoState extends State<PantallaResultado> {
   }
 }
 
-/// Dato identificado; si [valor] es null lo dice, en vez de inventar un dato.
+/// Dato identificado; si no tiene valor lo dice, en vez de inventar un dato.
 class TarjetaDato extends StatelessWidget {
-  const TarjetaDato({super.key, required this.etiqueta, required this.valor});
+  const TarjetaDato({super.key, required this.etiqueta, required this.campo});
 
   final String etiqueta;
-  final String? valor;
+  final Campo? campo;
 
   @override
   Widget build(BuildContext context) {
+    final valor = campo?.valor;
     final leido = valor != null;
-    final descripcion =
-        leido ? '$etiqueta: $valor' : '$etiqueta: no se pudo leer';
+    // Leido pero ausente del registro oficial: se informa con la salvedad.
+    final sinConfirmar = leido && !(campo?.verificado ?? true);
+    final descripcion = leido
+        ? '$etiqueta: $valor${sinConfirmar ? ', sin confirmar en el registro '
+            'oficial' : ''}'
+        : '$etiqueta: no se pudo leer';
     return Semantics(
       label: descripcion,
       excludeSemantics: true,
@@ -150,7 +163,7 @@ class TarjetaDato extends StatelessWidget {
             Text(etiqueta, style: EstilosAlma.etiqueta),
             const SizedBox(height: 6),
             Text(
-              leido ? valor! : 'No se pudo leer',
+              leido ? valor : 'No se pudo leer',
               style: EstilosAlma.valor.copyWith(
                 fontStyle: leido ? FontStyle.normal : FontStyle.italic,
                 color: leido
@@ -158,6 +171,17 @@ class TarjetaDato extends StatelessWidget {
                     : ColoresAlma.navy.withValues(alpha: 0.55),
               ),
             ),
+            if (sinConfirmar) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Sin confirmar en el registro oficial',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: ColoresAlma.navy.withValues(alpha: 0.7),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -181,7 +205,8 @@ class _DebugOcr extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'DEBUG · OCR (confianza ${id.confianzaOcr.toStringAsFixed(1)})',
+              'DEBUG · ${id.nivel.name} · OCR '
+              '(confianza ${id.confianzaOcr.toStringAsFixed(1)})',
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,

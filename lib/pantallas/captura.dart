@@ -10,9 +10,17 @@ import '../diseno/tema.dart';
 import '../modelos/identificacion.dart';
 import '../modelos/sesion.dart';
 import '../servicios/api.dart';
+import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/marco_escaneo.dart';
 import 'resultado.dart';
+
+/// Envio de varias tomas del mismo envase al backend, que las combina y se
+/// queda con la mejor lectura de cada dato. El recorrido esta implementado y
+/// probado, pero **apagado por decision de producto**: la app manda una sola
+/// foto por consulta y, si la lectura sale mal, se vuelve a escanear de cero.
+/// Poner en `true` para volver a ofrecer la toma adicional, sin mas cambios.
+const bool capturaVariasTomas = false;
 
 /// Camara real: saca la foto, la manda a /identificar y va al resultado.
 class PantallaCaptura extends StatefulWidget {
@@ -31,6 +39,22 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
   bool _debeDesespejar = false;
   // Foto tomada: mientras se procesa se muestra congelada en vez del video.
   Uint8List? _fotoCapturada;
+  // Tomas ya enviadas del mismo envase: se reenvian juntas al agregar otra.
+  final List<ImagenCaptura> _tomas = [];
+  // Si lo leido de este envase ya ocupa un lugar en el historial.
+  bool _yaRegistrada = false;
+
+  /// Guia de encuadre de la toma que sigue, segun cuantas ya se enviaron.
+  String get _guiaToma {
+    switch (_tomas.length) {
+      case 0:
+        return 'Encuadrá el frente de la caja.';
+      case 1:
+        return 'Segunda foto: encuadrá un lateral, donde está la fórmula.';
+      default:
+        return 'Tercera foto: probá con otra cara de la caja.';
+    }
+  }
 
   @override
   void initState() {
@@ -89,24 +113,45 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       }
       // Congela la imagen (ya corregida) mientras el backend la procesa.
       if (mounted) setState(() => _fotoCapturada = bytes);
-      final Identificacion resultado = await _api.identificar(
-        bytes,
-        nombreArchivo: nombre,
-        tipo: tipo,
-      );
+      // Las tomas anteriores viajan de nuevo: el backend se queda con la mejor
+      // lectura de cada dato, en vez de reemplazar lo leido por la ultima foto.
+      final tomas = [
+        ..._tomas,
+        ImagenCaptura(bytes, nombre: nombre, tipo: tipo),
+      ];
+      final Identificacion resultado = await _api.identificar(tomas);
       if (!mounted) return;
-      Sesion.actual.registrar(resultado);
+      // Se acumula recien ahora: una toma que fallo no sirve para la siguiente.
+      _tomas
+        ..clear()
+        ..addAll(tomas);
+      // Es el mismo envase: actualiza su entrada en vez de duplicarla.
+      Sesion.actual.registrar(resultado, reemplaza: _yaRegistrada);
+      _yaRegistrada = _yaRegistrada || resultado.hayDatos;
       // Reutilizar el controlador tras navegar deja el preview en negro.
       await _camara?.dispose();
       if (mounted) setState(() => _camara = null);
       if (!mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => PantallaResultado(identificacion: resultado),
+      final agregarOtra = await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(
+          builder: (_) => PantallaResultado(
+            identificacion: resultado,
+            // Sin nada leido la primera foto no aporta: conviene rehacerla.
+            puedeAgregarFoto: capturaVariasTomas &&
+                resultado.nivel == NivelLectura.parcial &&
+                tomas.length < AlmaApi.maxImagenes,
+          ),
         ),
       );
+      if (agregarOtra != true) {
+        // Empieza de cero: lo anterior puede ser de otra caja.
+        _tomas.clear();
+        _yaRegistrada = false;
+      }
       if (mounted) setState(() => _fotoCapturada = null);
       await _iniciarCamara();
+      // Sin la vista, el unico aviso de que hay que sacar otra foto es la voz.
+      if (agregarOtra == true && mounted) anunciar(context, _guiaToma);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -173,6 +218,19 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
                 ),
               ),
               const SizedBox(height: 18),
+              // Solo cuando ya hay una toma: en la primera el marco alcanza.
+              if (_tomas.isNotEmpty) ...[
+                Text(
+                  _guiaToma,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                    color: ColoresAlma.navy,
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
               const _Vibracion(),
               const SizedBox(height: 18),
               _Obturador(onPressed: puedeCapturar ? _capturar : null),
@@ -247,7 +305,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     }
     // El preview es decorativo: la accion util es el boton de captura.
     return Semantics(
-      label: 'Vista de la cámara. Encuadrá el frente de la caja.',
+      label: 'Vista de la cámara. $_guiaToma',
       child: ExcludeSemantics(child: _preview(camara)),
     );
   }
