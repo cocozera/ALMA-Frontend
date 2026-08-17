@@ -1,5 +1,4 @@
 import 'package:alma_frontend/modelos/identificacion.dart';
-import 'package:alma_frontend/modelos/sesion.dart';
 import 'package:alma_frontend/pantallas/resultado.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -144,47 +143,9 @@ void main() {
     expect(find.text('REPORTAR RESULTADO'), findsOneWidget);
   });
 
-  test('la segunda lectura del mismo envase no duplica el historial', () {
-    final sesion = Sesion.actual;
-    sesion.eliminarCuenta();
-
-    sesion.registrar(
-        identificacion(nivel: NivelLectura.parcial, droga: 'ibuprofeno'));
-    expect(sesion.historial, hasLength(1));
-
-    sesion.registrar(
-      identificacion(
-          nivel: NivelLectura.completo,
-          marca: 'IBUPIRAC',
-          droga: 'ibuprofeno'),
-      reemplaza: true,
-    );
-
-    expect(sesion.historial, hasLength(1));
-    expect(sesion.historial.first.marca?.valor, 'IBUPIRAC');
-    sesion.eliminarCuenta();
-  });
-
-  test('sin datos leidos no se registra ni se pisa lo anterior', () {
-    final sesion = Sesion.actual;
-    sesion.eliminarCuenta();
-    sesion.registrar(
-        identificacion(nivel: NivelLectura.parcial, droga: 'ibuprofeno'));
-
-    const vacia = Identificacion(
-      confiable: false,
-      nivel: NivelLectura.insuficiente,
-      mensaje: 'No pude leer el envase.',
-      marca: null,
-      droga: null,
-      dosis: null,
-      alertas: [],
-      advertencias: [],
-    );
-    sesion.registrar(vacia, reemplaza: true);
-
-    expect(sesion.historial, hasLength(1));
-    expect(sesion.historial.first.droga?.valor, 'ibuprofeno');
-    sesion.eliminarCuenta();
-  });
+  // Los dos casos de historial en memoria que habia aca se fueron con la
+  // conexion a la base: el historial lo guarda el backend al recibir el token,
+  // y la app ya no lleva una copia propia. Lo que los reemplaza esta en
+  // `cuenta_test.dart`: que el token viaje en /identificar es justamente lo
+  // que hace que el escaneo quede guardado.
 }

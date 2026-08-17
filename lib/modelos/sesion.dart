@@ -1,45 +1,134 @@
-import 'identificacion.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-/// Cuenta e historial en memoria, hasta conectar /auth y /usuario/historial.
+import '../servicios/api.dart';
+import 'cuenta.dart';
+
+/// La sesion de la persona que usa la app.
+///
+/// El historial y los guardados **no viven aca**: los tiene el backend, atados
+/// a la cuenta, y cada pantalla los pide cuando los necesita. Lo unico que se
+/// guarda en el telefono es el token, y solo si se pidio expresamente recordar
+/// la sesion. Sin cuenta no se persiste absolutamente nada.
 class Sesion {
   Sesion._();
 
   /// Unica sesion de la aplicacion.
   static final Sesion actual = Sesion._();
 
-  String? _nombre;
-  String? _email;
-  final List<Identificacion> _historial = [];
+  /// Cliente del backend. Es reemplazable solo para las pruebas.
+  AlmaApi api = AlmaApi();
 
-  bool get hayCuenta => _nombre != null;
-  String get nombre => _nombre ?? '';
-  String get email => _email ?? '';
+  Perfil? _perfil;
 
-  /// Identificaciones de la sesion, de la mas reciente a la mas antigua.
-  List<Identificacion> get historial => List.unmodifiable(_historial);
+  // Clave del token recordado. Es lo unico que la app deja en el dispositivo.
+  static const String _claveToken = 'alma_token';
 
-  void crearCuenta({required String nombre, required String email}) {
-    _nombre = nombre;
-    _email = email;
-  }
+  bool get hayCuenta => _perfil != null;
 
-  /// Borra la cuenta y todo lo escaneado: no queda nada en el dispositivo.
-  void eliminarCuenta() {
-    _nombre = null;
-    _email = null;
-    _historial.clear();
-  }
+  /// Datos de la cuenta, o `null` si se esta usando la app de forma anonima.
+  Perfil? get perfil => _perfil;
 
-  /// Registra una identificacion. Solo se guarda lo que se leyo con confianza.
+  String get nombre => _perfil?.nombreCompleto ?? '';
+  String get email => _perfil?.email ?? '';
+
+  /// Recupera la sesion recordada al abrir la app.
   ///
-  /// Con [reemplaza] sustituye a la ultima registrada en vez de sumar otra
-  /// entrada: es la misma caja, refotografiada para completar lo que faltaba.
-  void registrar(Identificacion identificacion, {bool reemplaza = false}) {
-    if (!identificacion.hayDatos) return;
-    if (reemplaza && _historial.isNotEmpty) {
-      _historial[0] = identificacion;
-      return;
+  /// Si no se pidio recordarla no hay nada que recuperar, que es justamente lo
+  /// esperado: la sesion muere al cerrar la app. Un token que ya no sirve se
+  /// descarta en silencio, sin molestar con un error al arrancar.
+  Future<void> restaurar() async {
+    final guardado = await _leerToken();
+    if (guardado == null) return;
+    api.token = guardado;
+    try {
+      _perfil = await api.perfil();
+    } on ErrorApi {
+      // Vencido, revocado o backend sin persistencia: se arranca sin sesion.
+      api.token = null;
+      await _olvidarToken();
     }
-    _historial.insert(0, identificacion);
+  }
+
+  /// Crea la cuenta y deja la sesion iniciada.
+  Future<void> registrar({
+    required String email,
+    required String password,
+    required String nombre,
+    required String apellido,
+    bool recordar = false,
+  }) async {
+    final token = await api.registrar(
+      email: email,
+      password: password,
+      nombre: nombre,
+      apellido: apellido,
+    );
+    await _abrir(token, recordar: recordar);
+  }
+
+  /// Inicia sesion con una cuenta ya existente.
+  ///
+  /// Con [recordar] el token queda en el dispositivo y la sesion sobrevive al
+  /// cierre de la app; sin eso vive solo mientras la app este abierta.
+  Future<void> iniciar({
+    required String email,
+    required String password,
+    bool recordar = false,
+  }) async {
+    final token = await api.iniciarSesion(email: email, password: password);
+    await _abrir(token, recordar: recordar);
+  }
+
+  /// Cierra la sesion y borra el token recordado, si lo habia.
+  Future<void> cerrar() async {
+    _perfil = null;
+    api.token = null;
+    await _olvidarToken();
+  }
+
+  /// Borra la cuenta del backend con todo lo asociado, y cierra la sesion.
+  ///
+  /// Es irreversible: la confirmacion tiene que haberla dado la pantalla antes.
+  Future<void> eliminarCuenta() async {
+    await api.eliminarCuenta();
+    await cerrar();
+  }
+
+  /// Cierra la sesion si el error fue un token vencido.
+  ///
+  /// Lo llaman las pantallas al atrapar un [ErrorApi]: evita quedar mostrando
+  /// una cuenta que el backend ya no reconoce. Devuelve `true` si cerro.
+  Future<bool> cerrarSiVencio(ErrorApi error) async {
+    if (!error.sesionVencida) return false;
+    await cerrar();
+    return true;
+  }
+
+  /// Deja la sesion abierta y, si corresponde, la recuerda para el proximo
+  /// arranque. El perfil se pide en el momento: es el dato que muestra la
+  /// pantalla de cuenta y de paso confirma que el token sirve.
+  Future<void> _abrir(String token, {required bool recordar}) async {
+    api.token = token;
+    _perfil = await api.perfil();
+    if (recordar) {
+      await _guardarToken(token);
+    } else {
+      await _olvidarToken();
+    }
+  }
+
+  Future<String?> _leerToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_claveToken);
+  }
+
+  Future<void> _guardarToken(String token) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_claveToken, token);
+  }
+
+  Future<void> _olvidarToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_claveToken);
   }
 }

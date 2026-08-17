@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../diseno/tema.dart';
 import '../modelos/sesion.dart';
+import '../servicios/api.dart';
+import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/campo_texto.dart';
 import '../widgets/tarjeta.dart';
 
-/// Alta de cuenta; queda en la sesion hasta conectar /auth/registro.
+/// Alta de cuenta contra /auth/registro. Devuelve `true` si la sesion quedo
+/// abierta, para que la pantalla que la abrio se actualice.
 class PantallaCrearCuenta extends StatefulWidget {
   const PantallaCrearCuenta({super.key});
 
@@ -16,12 +19,16 @@ class PantallaCrearCuenta extends StatefulWidget {
 
 class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
   final TextEditingController _nombre = TextEditingController();
+  final TextEditingController _apellido = TextEditingController();
   final TextEditingController _contrasena = TextEditingController();
   final TextEditingController _email = TextEditingController();
+  bool _recordar = false;
+  bool _enviando = false;
 
   @override
   void dispose() {
     _nombre.dispose();
+    _apellido.dispose();
     _contrasena.dispose();
     _email.dispose();
     super.dispose();
@@ -30,6 +37,7 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
   /// Valida con los mismos criterios que exige el backend en /auth/registro.
   String? _problema() {
     if (_nombre.text.trim().isEmpty) return 'Escribí tu nombre.';
+    if (_apellido.text.trim().isEmpty) return 'Escribí tu apellido.';
     if (!_email.text.contains('@')) return 'Escribí un email válido.';
     if (_contrasena.text.length < 6) {
       return 'La contraseña necesita al menos 6 caracteres.';
@@ -37,19 +45,33 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
     return null;
   }
 
-  void _crear() {
+  Future<void> _crear() async {
     final problema = _problema();
     if (problema != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(problema)),
-      );
+      avisar(context, problema);
       return;
     }
-    Sesion.actual.crearCuenta(
-      nombre: _nombre.text.trim(),
-      email: _email.text.trim(),
-    );
-    Navigator.of(context).pop();
+    setState(() => _enviando = true);
+    try {
+      await Sesion.actual.registrar(
+        email: _email.text.trim(),
+        password: _contrasena.text,
+        nombre: _nombre.text.trim(),
+        apellido: _apellido.text.trim(),
+        recordar: _recordar,
+      );
+      if (!mounted) return;
+      anunciar(context, 'Cuenta creada. Hola ${Sesion.actual.nombre}.');
+      Navigator.of(context).pop(true);
+    } on ErrorApi catch (e) {
+      if (!mounted) return;
+      avisar(
+        context,
+        e.yaExiste ? 'Ya existe una cuenta con ese email.' : e.mensaje,
+      );
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
   }
 
   @override
@@ -67,7 +89,8 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
                   label: 'Cerrar. Vuelve sin crear la cuenta.',
                   excludeSemantics: true,
                   child: IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed:
+                        _enviando ? null : () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close, size: 34),
                     color: ColoresAlma.navy,
                   ),
@@ -92,6 +115,12 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
                         ),
                         const SizedBox(height: 18),
                         CampoAlma(
+                          etiqueta: 'Apellido:',
+                          controlador: _apellido,
+                          pista: 'Ingresar apellido...',
+                        ),
+                        const SizedBox(height: 18),
+                        CampoAlma(
                           etiqueta: 'Contraseña:',
                           controlador: _contrasena,
                           pista: 'Ingresar contraseña...',
@@ -104,6 +133,16 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
                           pista: 'Ingresar email...',
                           tipo: TextInputType.emailAddress,
                         ),
+                        const SizedBox(height: 14),
+                        CasillaAlma(
+                          texto: 'Recordar mi sesión',
+                          valor: _recordar,
+                          onChanged: (valor) =>
+                              setState(() => _recordar = valor),
+                          semantica: 'Recordar mi sesión. Si la activás no hace '
+                              'falta volver a entrar la próxima vez que abras '
+                              'la aplicación en este teléfono.',
+                        ),
                       ],
                     ),
                   ),
@@ -111,9 +150,9 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
               ),
               const SizedBox(height: 20),
               BotonAlma(
-                texto: 'CREAR CUENTA',
+                texto: _enviando ? 'CREANDO...' : 'CREAR CUENTA',
                 icono: Icons.check_circle,
-                onPressed: _crear,
+                onPressed: _enviando ? null : _crear,
                 semantica: 'Crear cuenta con los datos ingresados.',
               ),
             ],

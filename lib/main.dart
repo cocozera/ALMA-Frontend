@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'diseno/tema.dart';
+import 'modelos/sesion.dart';
 import 'pantallas/onboarding.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Recupera la sesion solo si se pidio recordarla; si no, arranca anonima.
+  // No frena el arranque ante un fallo: escanear funciona igual sin cuenta.
+  await Sesion.actual.restaurar();
   runApp(const AlmaApp());
 }
 

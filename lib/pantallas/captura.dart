@@ -31,7 +31,9 @@ class PantallaCaptura extends StatefulWidget {
 }
 
 class _PantallaCapturaState extends State<PantallaCaptura> {
-  final AlmaApi _api = AlmaApi();
+  // El cliente de la sesion: lleva el token, y con token el backend guarda el
+  // escaneo en el historial. Sin sesion identifica igual, de forma anonima.
+  final AlmaApi _api = Sesion.actual.api;
   CameraController? _camara;
   String? _error;
   bool _procesando = false;
@@ -41,8 +43,6 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
   Uint8List? _fotoCapturada;
   // Tomas ya enviadas del mismo envase: se reenvian juntas al agregar otra.
   final List<ImagenCaptura> _tomas = [];
-  // Si lo leido de este envase ya ocupa un lugar en el historial.
-  bool _yaRegistrada = false;
 
   /// Guia de encuadre de la toma que sigue, segun cuantas ya se enviaron.
   String get _guiaToma {
@@ -125,9 +125,9 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       _tomas
         ..clear()
         ..addAll(tomas);
-      // Es el mismo envase: actualiza su entrada en vez de duplicarla.
-      Sesion.actual.registrar(resultado, reemplaza: _yaRegistrada);
-      _yaRegistrada = _yaRegistrada || resultado.hayDatos;
+      // El historial ya no se arma aca: si viajo el token, el backend guardo
+      // el escaneo solo. Ojo si se reactiva la multi-toma, porque cada envio
+      // es una entrada nueva alla y el mismo envase quedaria repetido.
       // Reutilizar el controlador tras navegar deja el preview en negro.
       await _camara?.dispose();
       if (mounted) setState(() => _camara = null);
@@ -146,7 +146,6 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       if (agregarOtra != true) {
         // Empieza de cero: lo anterior puede ser de otra caja.
         _tomas.clear();
-        _yaRegistrada = false;
       }
       if (mounted) setState(() => _fotoCapturada = null);
       await _iniciarCamara();
@@ -154,14 +153,13 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       if (agregarOtra == true && mounted) anunciar(context, _guiaToma);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'No se pudo procesar. Verificá que el servicio esté disponible.'
-              '${kDebugMode ? '\n$e' : ''}',
-            ),
-          ),
-        );
+        // El cliente ya traduce los codigos del backend a algo comunicable;
+        // se anuncia ademas de mostrarlo, porque quien no ve la pantalla no
+        // se entera de que apareció un cartel.
+        final motivo = e is ErrorApi
+            ? e.mensaje
+            : 'No se pudo procesar. Verificá que el servicio esté disponible.';
+        avisar(context, '$motivo${kDebugMode && e is! ErrorApi ? '\n$e' : ''}');
       }
     } finally {
       // Descongela: en el camino de error no se reinicio la camara.

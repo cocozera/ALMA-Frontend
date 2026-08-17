@@ -70,6 +70,61 @@ class CampoAlma extends StatelessWidget {
   }
 }
 
+/// Casilla de opcion del tamano de toque grande que pide la accesibilidad.
+class CasillaAlma extends StatelessWidget {
+  const CasillaAlma({
+    super.key,
+    required this.texto,
+    required this.valor,
+    required this.onChanged,
+    this.semantica,
+  });
+
+  final String texto;
+  final bool valor;
+  final ValueChanged<bool> onChanged;
+
+  /// Descripcion para el lector de pantalla; por defecto se lee [texto].
+  final String? semantica;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      checked: valor,
+      label: semantica ?? texto,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => onChanged(!valor),
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              Checkbox(
+                value: valor,
+                onChanged: (marcado) => onChanged(marcado ?? false),
+                activeColor: ColoresAlma.navy,
+                side: const BorderSide(color: ColoresAlma.navy, width: 2),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  texto,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: ColoresAlma.navy,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Dato de la cuenta mostrado como un campo, pero sin edicion posible.
 class CampoLectura extends StatelessWidget {
   const CampoLectura({

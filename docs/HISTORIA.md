@@ -420,3 +420,72 @@ pendientes la conexión de la cuenta y el historial con los servicios
 correspondientes y la incorporación de la síntesis de voz propia de la aplicación.
 
 ---
+
+## 8. Conexión de la cuenta y el historial con la base de datos (17-ago-2026)
+
+Hasta esta iteración la cuenta y el historial existían únicamente en memoria: se
+perdían al cerrar la aplicación y no llegaban a ningún servicio. El backend
+incorporó una base de datos PostgreSQL con el esquema versionado, y con ella un
+conjunto de endpoints de autenticación, historial y medicamentos guardados. Esta
+iteración conecta la aplicación con ellos y retira la simulación local.
+
+**Dónde vive cada dato**. El cambio de fondo no es la incorporación de llamadas
+sino el desplazamiento de la responsabilidad. El historial dejó de tener una copia
+propia en la aplicación: lo conserva el servicio, asociado a la cuenta, y cada
+pantalla lo solicita cuando lo necesita. La consecuencia práctica es que una
+identificación queda registrada únicamente si la consulta viaja autenticada, de
+modo que la credencial se incorporó también al envío de la fotografía. Sin sesión
+iniciada la identificación funciona igual, de forma anónima y sin dejar registro,
+conforme al criterio sostenido desde el comienzo de que la cuenta no puede ser una
+barrera para la función principal.
+
+**Permanencia de la sesión**. Se incorporó una opción explícita de recordar la
+sesión, que es lo único que la aplicación conserva en el dispositivo, y en tal
+caso solo la credencial. Sin esa elección la sesión vive mientras la aplicación
+permanezca abierta y se pierde al cerrarla; sin cuenta no se guarda absolutamente
+nada en el teléfono. El criterio es coherente con el tratamiento de datos de
+salud que rige el proyecto: la información sensible reside en el servicio, bajo
+una cuenta que la persona puede eliminar por completo, y no dispersa en el
+dispositivo. Una credencial vencida se descarta en silencio durante el arranque,
+sin interrumpir el uso de la aplicación.
+
+**Recorridos incorporados**. Se sumó el inicio de sesión, inexistente hasta
+ahora: sin él, una credencial vencida dejaba a la persona sin manera de recuperar
+su cuenta. El formulario de registro incorporó el apellido, que el servicio pasó a
+exigir. La sección de cuenta muestra el perfil obtenido del servicio y conecta la
+baja definitiva, que elimina la cuenta y todos sus datos en una sola operación
+irreversible; la confirmación previa es responsabilidad de la aplicación, dado que
+el servicio no vuelve a solicitarla. El historial permite eliminar una entrada o
+vaciarse por completo. Se construyó además la pantalla de medicamentos guardados,
+con la particularidad de que el intento de guardar un medicamento ya presente se
+comunica como tal y no como un error genérico.
+
+**Comunicación de las salvedades**. El registro guardado de una identificación no
+conserva el texto hablado que el servicio elabora en el momento, porque tampoco
+conserva la imagen ni la lectura en bruto. La salvedad sobre una dosis que no
+figura en el registro oficial se reconstruye, en cambio, a partir del detalle por
+campo que acompaña a cada escaneo, de manera que la reserva siga viajando junto al
+dato al repetirlo en voz alta. Se mantuvo la distinción ya establecida entre lo
+que se comunica al terminar una identificación y lo que se comunica sobre una
+guardada: la invitación a repetir la fotografía carece de sentido sobre un escaneo
+de semanas atrás, cuando esa fotografía ya no existe.
+
+**Verificación**. Las pruebas automatizadas cubren la interpretación de las
+respuestas del servicio a partir de los ejemplos reales de su documentación, de
+modo que un cambio en su forma se manifieste en el repositorio del frontend y no
+en el dispositivo. Para comprobar además lo que la aplicación envía —la credencial
+en la consulta de identificación, el apellido en el registro— las pruebas levantan
+un servidor propio en lugar de sustituir el cliente de red. Se incorporó asimismo
+un recorrido completo contra el backend real con la base conectada, que verifica
+registro, inicio de sesión, historial, guardados y baja de cuenta, y confirma que
+una identificación autenticada queda efectivamente registrada mientras que una
+anónima no. Ese recorrido se omite solo si el servicio no está disponible, de modo
+que las pruebas puedan ejecutarse sin él. El análisis estático no reporta
+observaciones.
+
+**Estado**: cuenta, historial y medicamentos guardados conectados y verificados
+contra la base de datos. Continúa pendiente la incorporación de la síntesis de voz
+propia de la aplicación y la revisión del recorrido completo con lector de
+pantalla en dispositivo.
+
+---

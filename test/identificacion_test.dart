@@ -49,8 +49,6 @@ void main() {
     expect(id.alertas, isEmpty);
     expect(id.advertencias, hasLength(1));
     expect(textoDeResultado(id), contains('No pude confirmar la dosis'));
-    // En el historial la salvedad sigue viajando pegada al dato.
-    expect(textoDeHistorial(id), contains('sin poder confirmarla'));
   });
 
   test('parcial: falta la marca y no se muestra su texto_ocr', () {
@@ -68,9 +66,8 @@ void main() {
     expect(id.nivel, NivelLectura.parcial);
     expect(id.marca!.valor, isNull);
     expect(id.hayDatos, isTrue);
-    // El pedido de repetir la foto no tiene sentido sobre un escaneo guardado.
-    expect(textoDeHistorial(id), isNot(contains('otra foto')));
-    expect(textoDeHistorial(id), isNot(contains('Dr.')));
+    // El texto_ocr es basura de lectura: nunca sale de diagnostico.
+    expect(textoDeResultado(id), isNot(contains('Dr.')));
   });
 
   test('insuficiente: no hay dato para comunicar', () {
