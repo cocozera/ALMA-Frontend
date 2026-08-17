@@ -35,7 +35,7 @@ class ErrorApi implements Exception {
   /// El token vencio o no sirve: hay que volver a iniciar sesion.
   bool get sesionVencida => codigo == 401;
 
-  /// El recurso ya existia (email registrado, medicamento ya guardado).
+  /// El recurso ya existia: hoy solo pasa al registrar un email ya usado.
   bool get yaExiste => codigo == 409;
 
   /// El backend corre sin base de datos: cuenta e historial no funcionan.
@@ -45,7 +45,7 @@ class ErrorApi implements Exception {
   String toString() => mensaje;
 }
 
-/// Cliente HTTP del backend: identificacion, cuenta, historial y guardados.
+/// Cliente HTTP del backend: identificacion, cuenta e historial.
 class AlmaApi {
   AlmaApi({
     String? baseUrl,
@@ -191,35 +191,8 @@ class AlmaApi {
   /// DELETE /usuario/escaneos: vacia el historial entero.
   Future<void> vaciarHistorial() => _pedir('DELETE', '/usuario/escaneos');
 
-  // --- Guardados ------------------------------------------------------------
-
-  /// GET /usuario/guardados: "mis medicamentos".
-  Future<List<Guardado>> guardados() async {
-    final cuerpo = await _pedir('GET', '/usuario/guardados');
-    return (cuerpo as List<dynamic>)
-        .map((item) => Guardado.desdeJson(item as Map<String, dynamic>))
-        .toList();
-  }
-
-  /// POST /usuario/guardados: guarda un medicamento.
-  ///
-  /// Lanza un [ErrorApi] con `yaExiste` si esa combinacion ya estaba guardada.
-  Future<Guardado> guardar({
-    String? marca,
-    String? droga,
-    String? dosis,
-  }) async {
-    final cuerpo = await _pedir('POST', '/usuario/guardados', json: {
-      'marca': marca,
-      'droga': droga,
-      'dosis': dosis,
-    });
-    return Guardado.desdeJson(cuerpo as Map<String, dynamic>);
-  }
-
-  /// DELETE /usuario/guardados/{id}: saca un medicamento de la lista.
-  Future<void> borrarGuardado(int id) =>
-      _pedir('DELETE', '/usuario/guardados/$id');
+  // "Mis medicamentos" (/usuario/guardados) no existe: el backend eliminó la
+  // tabla y los endpoints porque no correspondían a ningún requerimiento.
 
   // --- Interno --------------------------------------------------------------
 
@@ -293,8 +266,8 @@ class AlmaApi {
     }
   }
 
-  /// Idem para los endpoints de cuenta. El 409 lo interpreta cada pantalla:
-  /// significa "email ya registrado" o "ya lo tenes guardado" segun el caso.
+  /// Idem para los endpoints de cuenta. El 409 lo interpreta la pantalla de
+  /// registro, que es la unica que puede recibirlo: el email ya esta en uso.
   String _motivoCuenta(http.Response respuesta) {
     switch (respuesta.statusCode) {
       case 401:

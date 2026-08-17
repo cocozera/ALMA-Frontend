@@ -87,24 +87,6 @@ void main() {
     expect(await api.escaneos(), isEmpty);
     await api.vaciarHistorial();
 
-    // Guardados: alta, listado, duplicado con 409 y baja.
-    final guardado = await api.guardar(
-      marca: 'IBUPIRAC',
-      droga: 'ibuprofeno',
-      dosis: '600 mg',
-    );
-    expect(guardado.marca, 'IBUPIRAC');
-
-    expect(await api.guardados(), hasLength(1));
-
-    await expectLater(
-      api.guardar(marca: 'IBUPIRAC', droga: 'ibuprofeno', dosis: '600 mg'),
-      throwsA(isA<ErrorApi>().having((e) => e.yaExiste, 'yaExiste', isTrue)),
-    );
-
-    await api.borrarGuardado(guardado.id);
-    expect(await api.guardados(), isEmpty);
-
     // Baja de cuenta: despues de esto el token ya no sirve para nada.
     await api.eliminarCuenta();
     await expectLater(
@@ -113,6 +95,23 @@ void main() {
           .having((e) => e.sesionVencida, 'sesionVencida', isTrue)),
     );
   }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('los endpoints de "mis medicamentos" ya no existen', () async {
+    if (sinBackend()) return;
+    // El backend eliminó la tabla y las rutas. Si algún día vuelven, este caso
+    // falla y avisa que se puede reponer la pantalla.
+    final cliente = HttpClient();
+    try {
+      for (final ruta in ['/usuario/guardados', '/usuario/preferencias']) {
+        final respuesta = await (await cliente.getUrl(Uri.parse('$url$ruta')))
+            .close();
+        expect(respuesta.statusCode, 404, reason: '$ruta debería dar 404');
+        await respuesta.drain<void>();
+      }
+    } finally {
+      cliente.close();
+    }
+  }, timeout: const Timeout(Duration(seconds: 30)));
 
   test('identificar con token deja el escaneo en el historial', () async {
     if (sinBackend()) return;

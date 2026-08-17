@@ -1,4 +1,4 @@
-/// Lo que devuelven los endpoints con sesion: perfil, historial y guardados.
+/// Lo que devuelven los endpoints con sesion: perfil e historial.
 ///
 /// Un escaneo del historial NO es una [Identificacion]: el backend no persiste
 /// la imagen ni el texto crudo del OCR (son datos de salud, Ley 25.326), asi
@@ -124,31 +124,5 @@ class Escaneo {
   }
 }
 
-/// Un medicamento de "mis medicamentos", de GET /usuario/guardados.
-class Guardado {
-  const Guardado({
-    required this.id,
-    required this.marca,
-    required this.droga,
-    required this.dosis,
-    required this.creadoEn,
-  });
-
-  final int id;
-  final String? marca;
-  final String? droga;
-  final String? dosis;
-
-  /// Cuando se guardo. `null` si el backend no lo informa.
-  final DateTime? creadoEn;
-
-  factory Guardado.desdeJson(Map<String, dynamic> json) {
-    return Guardado(
-      id: json['id'] as int,
-      marca: json['marca'] as String?,
-      droga: json['droga'] as String?,
-      dosis: json['dosis'] as String?,
-      creadoEn: DateTime.tryParse(json['creado_en'] as String? ?? ''),
-    );
-  }
-}
+// No hay modelo de "mis medicamentos": el backend eliminó esa tabla y sus
+// endpoints por no corresponder a ningún requerimiento del proyecto.
