@@ -19,6 +19,14 @@ class PantallaInicio extends StatefulWidget {
 }
 
 class _PantallaInicioState extends State<PantallaInicio> {
+  /// El dialogo de cuenta esta abierto encima.
+  ///
+  /// Mientras dura, el logo se oculta: esta pensado para el fondo claro y bajo
+  /// el velo azul queda como una mancha, con la palabra ALMA directamente
+  /// ilegible. El prototipo hace lo mismo, ahi el fondo del dialogo no dibuja
+  /// el encabezado.
+  bool _dialogoAbierto = false;
+
   void _escanear() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const PantallaCaptura()),
@@ -32,9 +40,11 @@ class _PantallaInicioState extends State<PantallaInicio> {
   /// obligaria a rehacer el camino entero.
   Future<void> _conSesion(Widget destino) async {
     if (!Sesion.actual.hayCuenta) {
+      setState(() => _dialogoAbierto = true);
       final eleccion = await mostrarSinCuenta(context);
-      if (!mounted || eleccion == null ||
-          eleccion == OpcionSinCuenta.seguirSinCuenta) {
+      if (!mounted) return;
+      setState(() => _dialogoAbierto = false);
+      if (eleccion == null || eleccion == OpcionSinCuenta.seguirSinCuenta) {
         return;
       }
       final Widget pantalla = eleccion == OpcionSinCuenta.crearCuenta
@@ -66,18 +76,26 @@ class _PantallaInicioState extends State<PantallaInicio> {
           ),
           child: Column(
             children: [
-              Semantics(
-                label: 'ALMA',
-                excludeSemantics: true,
-                child: Column(
-                  children: [
-                    Image.asset(
-                      'assets/imagenes/logo_alma.png',
-                      height: MedidasAlma.altoLogo,
-                    ),
-                    const SizedBox(height: 6),
-                    const Text('ALMA', style: EstilosAlma.logotipo),
-                  ],
+              // Se oculta con el dialogo abierto, pero conservando el lugar:
+              // asi la tarjeta de escanear no salta al cerrarlo.
+              Visibility(
+                visible: !_dialogoAbierto,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: Semantics(
+                  label: 'ALMA',
+                  excludeSemantics: true,
+                  child: Column(
+                    children: [
+                      Image.asset(
+                        'assets/imagenes/logo_alma.png',
+                        height: MedidasAlma.altoLogo,
+                      ),
+                      const SizedBox(height: 6),
+                      const Text('ALMA', style: EstilosAlma.logotipo),
+                    ],
+                  ),
                 ),
               ),
               Expanded(

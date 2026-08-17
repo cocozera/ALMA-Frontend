@@ -44,6 +44,32 @@ void main() {
     expect(find.text('Seguir sin cuenta'), findsOneWidget);
   });
 
+  testWidgets('el logo se oculta detras del dialogo',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const MaterialApp(home: PantallaInicio()));
+
+    Visibility encabezado() => tester.widget<Visibility>(
+          find
+              .ancestor(
+                of: find.text('ALMA'),
+                matching: find.byType(Visibility),
+              )
+              .first,
+        );
+
+    expect(encabezado().visible, isTrue);
+
+    await tester.tap(find.text('Mi cuenta'));
+    await tester.pumpAndSettle();
+    // El logo esta hecho para el fondo claro: sobre el velo azul queda como
+    // una mancha y la palabra ALMA es ilegible.
+    expect(encabezado().visible, isFalse);
+
+    await tester.tap(find.text('Seguir sin cuenta'));
+    await tester.pumpAndSettle();
+    expect(encabezado().visible, isTrue);
+  });
+
   testWidgets('desde el dialogo se llega a iniciar sesion',
       (WidgetTester tester) async {
     await tester.pumpWidget(const MaterialApp(home: PantallaInicio()));
