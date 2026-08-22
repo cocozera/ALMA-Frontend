@@ -31,17 +31,17 @@ void main() {
     expect(find.text('Mi historial'), findsOneWidget);
   });
 
-  testWidgets('sin cuenta, mi cuenta abre el dialogo que invita a crearla',
+  testWidgets('sin cuenta, mi cuenta abre el dialogo con sus tres salidas',
       (WidgetTester tester) async {
     await tester.pumpWidget(const MaterialApp(home: PantallaInicio()));
 
     await tester.tap(find.text('Mi cuenta'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Todavía no\ntenés cuenta'), findsOneWidget);
+    expect(find.text('El historial necesita una cuenta'), findsOneWidget);
     expect(find.text('Crear una cuenta'), findsOneWidget);
     expect(find.text('Ya tengo cuenta'), findsOneWidget);
-    expect(find.text('Seguir sin cuenta'), findsOneWidget);
+    expect(find.text('Volver al inicio'), findsOneWidget);
   });
 
   testWidgets('el logo se oculta detras del dialogo',
@@ -65,7 +65,7 @@ void main() {
     // una mancha y la palabra ALMA es ilegible.
     expect(encabezado().visible, isFalse);
 
-    await tester.tap(find.text('Seguir sin cuenta'));
+    await tester.tap(find.text('Volver al inicio'));
     await tester.pumpAndSettle();
     expect(encabezado().visible, isTrue);
   });
@@ -91,7 +91,7 @@ void main() {
     await tester.tap(find.text('Mi historial'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Todavía no\ntenés cuenta'), findsOneWidget);
+    expect(find.text('El historial necesita una cuenta'), findsOneWidget);
   });
 
   // El rediseno trae medidas fijas sacadas del prototipo (360x760). En un
@@ -131,17 +131,17 @@ void main() {
     });
   });
 
-  testWidgets('seguir sin cuenta cierra el dialogo y deja usar la app',
+  testWidgets('volver al inicio cierra el dialogo y deja usar la app',
       (WidgetTester tester) async {
     await tester.pumpWidget(const MaterialApp(home: PantallaInicio()));
 
     await tester.tap(find.text('Mi cuenta'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Seguir sin cuenta'));
+    await tester.tap(find.text('Volver al inicio'));
     await tester.pumpAndSettle();
 
     // La accion principal sigue disponible: la cuenta nunca es una barrera.
-    expect(find.text('Todavía no\ntenés cuenta'), findsNothing);
+    expect(find.text('El historial necesita una cuenta'), findsNothing);
     expect(find.text('Escanear\nmedicamento'), findsOneWidget);
   });
 }

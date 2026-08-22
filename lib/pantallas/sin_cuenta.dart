@@ -5,16 +5,16 @@ import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 
 /// Lo que eligio la persona en el dialogo de cuenta.
-enum OpcionSinCuenta { crearCuenta, iniciarSesion, seguirSinCuenta }
+enum OpcionSinCuenta { iniciarSesion, crearCuenta, volverAlInicio }
 
-const String _cuerpo = 'Podés seguir usando ALMA sin cuenta. Con cuenta se '
-    'guarda tu historial de escaneos.';
+const String _titulo = 'El historial necesita una cuenta';
+const String _cuerpo = 'Para escanear no hace falta cuenta.';
 
 /// Lo que se lee en voz: incluye las tres salidas, porque quien no ve la
 /// pantalla no puede descubrirlas de otro modo.
-const String _opciones = 'Todavía no tenés cuenta. $_cuerpo '
-    'Tres opciones: crear una cuenta, entrar si ya tenés una, '
-    'o seguir sin cuenta.';
+const String _opciones = '$_titulo. $_cuerpo '
+    'Tres opciones: entrar si ya tenés cuenta, crear una, '
+    'o volver al inicio.';
 
 /// Dialogo que explica para que sirve tener cuenta, sin obligar a crearla.
 ///
@@ -64,8 +64,8 @@ class _DialogoSinCuentaState extends State<_DialogoSinCuenta> {
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: MedidasAlma.margen,
-                      vertical: 28,
+                      horizontal: 22,
+                      vertical: 24,
                     ),
                     decoration: BoxDecoration(
                       color: ColoresAlma.blanco,
@@ -83,51 +83,54 @@ class _DialogoSinCuentaState extends State<_DialogoSinCuenta> {
                               color: ColoresAlma.azul,
                             ),
                             const SizedBox(width: 12),
-                            Expanded(
+                            const Expanded(
                               child: Text(
-                                'Todavía no\ntenés cuenta',
+                                _titulo,
                                 style: EstilosAlma.tituloDialogo,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 14),
                         const Text(_cuerpo, style: EstilosAlma.cuerpoDialogo),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 18),
+                        // Entrar quedo como accion principal: quien llega hasta
+                        // aca casi siempre ya tiene cuenta y viene por su
+                        // historial.
                         BotonAlma(
-                          texto: 'Crear una cuenta',
-                          icono: Icons.person_outline,
+                          texto: 'Ya tengo cuenta',
+                          icono: Icons.login,
                           estilo: EstiloBoton.afirmativo,
                           alto: MedidasAlma.altoBotonInicio,
                           estiloTexto: EstilosAlma.cuerpoDialogo
                               .copyWith(fontWeight: FontWeight.bold, height: 1),
                           onPressed: () =>
-                              _elegir(OpcionSinCuenta.crearCuenta),
-                        ),
-                        const SizedBox(height: MedidasAlma.separacion),
-                        // El Figma no ofrecia entrar, y sin esto la pantalla
-                        // de login quedaba sin ninguna puerta de acceso.
-                        BotonAlma(
-                          texto: 'Ya tengo cuenta',
-                          icono: Icons.login,
-                          estilo: EstiloBoton.secundarioAzul,
-                          forma: FormaBoton.filaCentrada,
-                          alto: 72,
-                          estiloTexto: EstilosAlma.botonChico,
-                          onPressed: () =>
                               _elegir(OpcionSinCuenta.iniciarSesion),
                           semantica: 'Ya tengo cuenta. Ir a iniciar sesión.',
                         ),
-                        const SizedBox(height: MedidasAlma.separacion),
+                        const SizedBox(height: 10),
                         BotonAlma(
-                          texto: 'Seguir sin cuenta',
-                          icono: null,
-                          estilo: EstiloBoton.secundario,
-                          forma: FormaBoton.filaCentrada,
-                          alto: 72,
+                          texto: 'Crear una cuenta',
+                          icono: Icons.person_outline,
+                          estilo: EstiloBoton.secundarioAzul,
+                          alto: 68,
                           estiloTexto: EstilosAlma.botonChico,
                           onPressed: () =>
-                              _elegir(OpcionSinCuenta.seguirSinCuenta),
+                              _elegir(OpcionSinCuenta.crearCuenta),
+                        ),
+                        const SizedBox(height: 10),
+                        BotonAlma(
+                          texto: 'Volver al inicio',
+                          icono: Icons.chevron_left,
+                          estilo: EstiloBoton.secundarioOscuro,
+                          forma: FormaBoton.filaCentrada,
+                          alto: 62,
+                          estiloTexto: EstilosAlma.textoFranja
+                              .copyWith(fontWeight: FontWeight.bold),
+                          onPressed: () =>
+                              _elegir(OpcionSinCuenta.volverAlInicio),
+                          semantica: 'Volver al inicio. Podés seguir '
+                              'escaneando sin cuenta.',
                         ),
                       ],
                     ),
@@ -146,10 +149,11 @@ class _DialogoSinCuentaState extends State<_DialogoSinCuenta> {
                 texto: 'Escuchar opciones',
                 icono: Icons.volume_up,
                 estilo: EstiloBoton.sobreVelo,
-                alto: MedidasAlma.altoBotonMedio,
+                alto: 68,
                 estiloTexto: EstilosAlma.botonChico,
-                onPressed: () =>
-                    anunciar(context, 'Todavía no tenés cuenta. $_cuerpo'),
+                // Enumera las tres salidas: es el unico modo de descubrirlas
+                // sin ver la pantalla.
+                onPressed: () => anunciar(context, _opciones),
               ),
             ),
           ],
