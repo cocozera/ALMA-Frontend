@@ -61,7 +61,7 @@ void main() {
     final id = identificacion(nivel: NivelLectura.parcial, droga: 'ibuprofeno');
     await abrir(tester, id, puedeAgregarFoto: true);
 
-    expect(find.text('Agregar otra foto'), findsOneWidget);
+    expect(find.text('Otra foto'), findsOneWidget);
     expect(find.text('Escanear'), findsOneWidget);
   });
 
@@ -79,7 +79,7 @@ void main() {
       },
     );
 
-    await tester.tap(find.text('Agregar otra foto'));
+    await tester.tap(find.text('Otra foto'));
     await tester.pumpAndSettle();
 
     expect(cerrado, isTrue);
@@ -113,7 +113,7 @@ void main() {
         nivel: NivelLectura.completo, marca: 'IBUPIRAC', droga: 'ibuprofeno');
     await abrir(tester, id, puedeAgregarFoto: false);
 
-    expect(find.text('Agregar otra foto'), findsNothing);
+    expect(find.text('Otra foto'), findsNothing);
     expect(find.text('Escanear'), findsOneWidget);
   });
 
@@ -139,9 +139,26 @@ void main() {
     // Un desborde de layout falla el test por si solo; esto fija que ademas
     // las cuatro acciones sigan alcanzables.
     expect(find.text('Escuchar otra vez'), findsOneWidget);
-    expect(find.text('Agregar otra foto'), findsOneWidget);
+    expect(find.text('Otra foto'), findsOneWidget);
     expect(find.text('Escanear'), findsOneWidget);
     expect(find.text('Reportar'), findsOneWidget);
+
+    // Los tres de la fila se reparten el ancho por igual y en un solo
+    // renglon. Sin esto no se detecta que uno quede aplastado: no desborda,
+    // pero el texto se parte letra por letra.
+    double ancho(String t) => tester.getSize(find.ancestor(
+          of: find.text(t),
+          matching: find.byType(ElevatedButton),
+        )).width;
+    final anchos = ['Otra foto', 'Escanear', 'Reportar'].map(ancho).toList();
+    for (final a in anchos) {
+      expect(a, closeTo(anchos.first, 1));
+      expect(a, greaterThan(60));
+    }
+    for (final t in ['Otra foto', 'Escanear', 'Reportar']) {
+      final r = tester.renderObject<RenderBox>(find.text(t));
+      expect(r.size.width, lessThanOrEqualTo(ancho(t)));
+    }
   });
 
   group('los cuatro estados de lectura se encabezan distinto', () {
