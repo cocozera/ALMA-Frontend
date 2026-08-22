@@ -44,7 +44,7 @@ class _DialogoSinCuentaState extends State<_DialogoSinCuenta> {
     super.initState();
     // Quien no ve la pantalla necesita enterarse de que se abrio un dialogo.
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => anunciar(context, _opciones),
+      (_) => anunciar(context, _opciones, automatico: true),
     );
   }
 

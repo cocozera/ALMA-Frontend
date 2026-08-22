@@ -73,17 +73,20 @@ class _PantallaOnboardingState extends State<PantallaOnboarding> {
   void initState() {
     super.initState();
     // El aviso se lee solo al abrir la app: es informacion legal, no opcional.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _escuchar());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _escuchar(automatico: true),
+    );
   }
 
   _Paso get _paso => _pasos[_indice];
 
-  void _escuchar() => anunciar(context, _paso.textoPlano);
+  void _escuchar({bool automatico = false}) =>
+      anunciar(context, _paso.textoPlano, automatico: automatico);
 
   void _continuar() {
     if (_indice < _pasos.length - 1) {
       setState(() => _indice += 1);
-      _escuchar();
+      _escuchar(automatico: true);
       return;
     }
     Navigator.of(context).pushReplacement(

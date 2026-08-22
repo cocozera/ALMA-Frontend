@@ -56,10 +56,16 @@ class _PantallaResultadoState extends State<PantallaResultado> {
   void initState() {
     super.initState();
     // Anuncia el resumen apenas se muestra la pantalla.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _escuchar());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _escuchar(automatico: true),
+    );
   }
 
-  void _escuchar() => anunciar(context, textoDeResultado(widget.identificacion));
+  void _escuchar({bool automatico = false}) => anunciar(
+        context,
+        textoDeResultado(widget.identificacion),
+        automatico: automatico,
+      );
 
   /// El reporte queda en la sesion: no hay endpoint de reporte en el backend.
   void _reportar() {
