@@ -42,7 +42,7 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
         _escaneos = escaneos;
         _cargando = false;
       });
-      anunciar(context, _resumenDeCarga(escaneos.length));
+      anunciar(context, _resumenDeCarga(escaneos.length), automatico: true);
     } on ErrorApi catch (e) {
       final vencio = await _sesion.cerrarSiVencio(e);
       if (!mounted) return;

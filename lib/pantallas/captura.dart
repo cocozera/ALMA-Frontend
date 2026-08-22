@@ -151,7 +151,9 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       if (mounted) setState(() => _fotoCapturada = null);
       await _iniciarCamara();
       // Sin la vista, el unico aviso de que hay que sacar otra foto es la voz.
-      if (agregarOtra == true && mounted) anunciar(context, _guiaToma);
+      if (agregarOtra == true && mounted) {
+        anunciar(context, _guiaToma, automatico: true);
+      }
     } catch (e) {
       if (mounted) {
         // El cliente ya traduce los codigos del backend a algo comunicable;

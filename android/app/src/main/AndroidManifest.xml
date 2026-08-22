@@ -44,5 +44,11 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- Sintesis de voz: desde Android 11 una app solo ve los servicios que
+             declara, y sin esto el motor TTS del sistema no aparece y ALMA
+             queda muda. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
     </queries>
 </manifest>

@@ -40,6 +40,7 @@ dependencies:
   image: ^4.9.1
   # Solo para recordar la sesion cuando la persona lo pide expresamente.
   shared_preferences: ^2.3.3
+  flutter_tts: ^4.2.5
 
 dev_dependencies:
   flutter_test:

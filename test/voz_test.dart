@@ -1,0 +1,81 @@
+import 'package:alma_frontend/modelos/identificacion.dart';
+import 'package:alma_frontend/pantallas/resultado.dart';
+import 'package:alma_frontend/servicios/voz.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Cubre la regla de convivencia entre la voz propia de ALMA y el lector de
+/// pantalla: lo que la app decide decir sola se calla si hay lector, y lo que
+/// la persona pide con "Escuchar" se dice siempre.
+void main() {
+  late VozMuda dicha;
+
+  setUp(() {
+    dicha = VozMuda();
+    voz = dicha;
+  });
+
+  Identificacion identificacion() => Identificacion(
+    confiable: true,
+    nivel: NivelLectura.completo,
+    mensaje: 'Marca Ibuprofeno, dosis 600 miligramos.',
+    marca: Campo(
+      valor: 'Ibuprofeno',
+      confianza: 1,
+      textoOcr: '',
+      verificado: true,
+    ),
+    droga: null,
+    dosis: null,
+    alertas: const [],
+    advertencias: const [],
+  );
+
+  /// Abre el resultado con o sin lector de pantalla activo. El `MediaQuery` va
+  /// adentro del `MaterialApp` porque el de afuera lo pisa el de la app.
+  Future<void> abrirResultado(
+    WidgetTester tester, {
+    required bool conLector,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (contexto) => MediaQuery(
+            data: MediaQuery.of(
+              contexto,
+            ).copyWith(accessibleNavigation: conLector),
+            child: PantallaResultado(identificacion: identificacion()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('sin lector de pantalla, el resultado se lee solo al abrirse', (
+    tester,
+  ) async {
+    await abrirResultado(tester, conLector: false);
+
+    expect(dicha.dicho, ['Marca Ibuprofeno, dosis 600 miligramos.']);
+  });
+
+  testWidgets('con lector de pantalla, la app no se encima al abrir', (
+    tester,
+  ) async {
+    await abrirResultado(tester, conLector: true);
+
+    expect(dicha.dicho, isEmpty);
+  });
+
+  testWidgets('"Escuchar otra vez" habla igual con el lector prendido', (
+    tester,
+  ) async {
+    await abrirResultado(tester, conLector: true);
+
+    await tester.tap(find.text('Escuchar otra vez'));
+    await tester.pump();
+
+    expect(dicha.dicho, ['Marca Ibuprofeno, dosis 600 miligramos.']);
+  });
+}
