@@ -598,4 +598,52 @@ pruebas automatizadas. Queda pendiente la revisión en dispositivo y con lector 
 pantalla, además de las decisiones de diseño que el prototipo dejó abiertas y se
 detallan en el registro de trabajo.
 
+## 11. Ajustes del diálogo de cuenta y regreso de la captura múltiple (22-ago-2026)
+
+Una segunda entrega del prototipo trajo cambios acotados a una sola pantalla, y en
+paralelo se resolvió reponer una función que estaba implementada pero apagada.
+
+**El diálogo de cuenta.** El prototipo revisó la pantalla que aparece al tocar algo
+que requiere sesión, y lo hizo en la dirección que la iteración anterior había
+dejado señalada. El encabezado pasó de anunciar la ausencia de cuenta a nombrar el
+motivo concreto por el que hace falta, el cuerpo se acortó a una sola frase que
+aclara que escanear no la necesita, y sobre todo se invirtió la jerarquía de las
+acciones: entrar con una cuenta existente quedó como acción principal y crear una
+nueva como secundaria. La tercera salida, que antes se llamaba seguir sin cuenta,
+pasó a nombrar su destino. El cambio reconoce algo que el recorrido anterior
+trataba al revés: quien llega hasta ese punto casi siempre ya tiene cuenta y viene
+a buscar su historial.
+
+**Captura de varias tomas.** El envío de hasta tres fotografías del mismo envase
+estaba construido y probado desde una iteración anterior, pero desactivado por una
+decisión de producto que quiso primero observar el comportamiento con una sola
+toma. Se resolvió reponerlo. Lo que se revisó no fue el mecanismo, que siguió
+intacto, sino la manera de ofrecerlo: antes ocupaba un botón propio que empujaba el
+resto de la pantalla hacia abajo cada vez que una lectura salía incompleta. Ahora
+se incorpora a la fila de acciones que ya existía, que pasa de dos elementos a
+tres únicamente en ese caso. La condición para ofrecerlo se expresó además sobre la
+clave de estado incorporada en la iteración anterior, más directa que la
+combinación de los dos ejes que se usaba antes, y se dejó explicado por qué no
+corresponde ofrecer otra toma cuando la dosis no pudo confirmarse: allí el
+obstáculo no está en la lectura sino en el registro oficial, y otra fotografía no
+lo resolvería.
+
+**Verificación.** El procedimiento de capturas transitorias volvió a encontrar un
+defecto que las pruebas no señalaban: al incorporar el tercer elemento a la fila,
+uno de ellos quedaba con una fracción del ancho de los otros y su texto se
+descomponía carácter por carácter en sentido vertical. No producía desbordamiento,
+de modo que ninguna comprobación fallaba. Se corrigió el reparto y se agregó una
+prueba que verifica que los tres elementos midan lo mismo y que su texto entre en
+el espacio disponible; se comprobó además que esa prueba efectivamente falla al
+reintroducir el defecto a propósito, para no dejar una comprobación que no
+comprueba. Una segunda revisión mostró que en equipos angostos las palabras se
+partían en dos renglones, y se ajustó el relleno lateral de esa disposición. El
+análisis estático no reporta observaciones y la totalidad de las pruebas se ejecuta
+correctamente.
+
+**Estado**: el prototipo está implementado en su versión vigente y la captura de
+varias tomas vuelve a estar disponible. Continúan pendientes la revisión en
+dispositivo con lector de pantalla y las decisiones de diseño que el prototipo dejó
+abiertas.
+
 ---

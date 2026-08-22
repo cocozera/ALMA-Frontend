@@ -155,7 +155,14 @@ class BotonAlma extends StatelessWidget {
           elevation: 0,
           minimumSize: Size.fromHeight(alto),
           padding: EdgeInsets.symmetric(
-            horizontal: forma == FormaBoton.filaIzquierda ? 22 : 12,
+            // En columna el ancho lo reparte la fila que lo contiene, asi que
+            // el relleno lateral va corto: con 12 de cada lado una palabra
+            // como "Escanear" se parte en dos renglones en equipos angostos.
+            horizontal: switch (forma) {
+              FormaBoton.filaIzquierda => 22,
+              FormaBoton.filaCentrada => 12,
+              FormaBoton.columna => 6,
+            },
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(MedidasAlma.radioBoton),

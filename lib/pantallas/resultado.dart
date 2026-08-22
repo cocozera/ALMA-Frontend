@@ -176,30 +176,41 @@ class _PantallaResultadoState extends State<PantallaResultado> {
                     semantica:
                         'Escuchar otra vez. Repite el resultado en voz alta.',
                   ),
-                  // Sumar una foto conserva lo leido; es la accion recomendada.
-                  if (widget.puedeAgregarFoto) ...[
-                    const SizedBox(height: MedidasAlma.separacion),
-                    BotonAlma(
-                      texto: 'Agregar otra foto',
-                      icono: Icons.add_a_photo_outlined,
-                      estilo: EstiloBoton.afirmativo,
-                      estiloTexto: EstilosAlma.botonMedio,
-                      onPressed: () => Navigator.of(context).pop(true),
-                      semantica: 'Agregar otra foto. Fotografía otra cara de '
-                          'la caja y la combina con la anterior, sin perder lo '
-                          'que ya se leyó.',
-                    ),
-                  ],
                   const SizedBox(height: MedidasAlma.separacion),
                   Row(
                     children: [
+                      // Sumar una foto conserva lo ya leido y es la accion
+                      // recomendada cuando falto un dato. Entra en la misma
+                      // fila, en vez de como boton aparte, para no empujar el
+                      // resto de la pantalla cada vez que la lectura sale
+                      // incompleta.
+                      if (widget.puedeAgregarFoto) ...[
+                        Expanded(
+                          flex: 10,
+                          child: BotonAlma(
+                            texto: 'Otra foto',
+                            icono: Icons.add_a_photo_outlined,
+                            estilo: EstiloBoton.secundarioAzul,
+                            forma: FormaBoton.columna,
+                            alto: MedidasAlma.altoBotonMedio,
+                            estiloTexto: EstilosAlma.botonMini,
+                            onPressed: () => Navigator.of(context).pop(true),
+                            semantica: 'Otra foto. Fotografía otra cara de la '
+                                'caja y la combina con la anterior, sin perder '
+                                'lo que ya se leyó.',
+                          ),
+                        ),
+                        const SizedBox(width: MedidasAlma.separacion),
+                      ],
                       Expanded(
-                        flex: 13,
+                        flex: widget.puedeAgregarFoto ? 10 : 13,
                         child: BotonAlma(
                           texto: 'Escanear',
                           icono: Icons.photo_camera_outlined,
                           estilo: EstiloBoton.secundario,
-                          forma: FormaBoton.filaCentrada,
+                          forma: widget.puedeAgregarFoto
+                              ? FormaBoton.columna
+                              : FormaBoton.filaCentrada,
                           alto: MedidasAlma.altoBotonMedio,
                           estiloTexto: EstilosAlma.botonMini,
                           onPressed: () => Navigator.of(context).pop(),
@@ -216,7 +227,9 @@ class _PantallaResultadoState extends State<PantallaResultado> {
                           texto: 'Reportar',
                           icono: Icons.priority_high,
                           estilo: EstiloBoton.destructivo,
-                          forma: FormaBoton.filaCentrada,
+                          forma: widget.puedeAgregarFoto
+                              ? FormaBoton.columna
+                              : FormaBoton.filaCentrada,
                           alto: MedidasAlma.altoBotonMedio,
                           estiloTexto: EstilosAlma.botonMini,
                           // Sin datos leidos no hay resultado que reportar.

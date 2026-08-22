@@ -17,11 +17,13 @@ import '../widgets/tarjeta.dart';
 import 'resultado.dart';
 
 /// Envio de varias tomas del mismo envase al backend, que las combina y se
-/// queda con la mejor lectura de cada dato. El recorrido esta implementado y
-/// probado, pero **apagado por decision de producto**: la app manda una sola
-/// foto por consulta y, si la lectura sale mal, se vuelve a escanear de cero.
-/// Poner en `true` para volver a ofrecer la toma adicional, sin mas cambios.
-const bool capturaVariasTomas = false;
+/// queda con la mejor lectura de cada dato.
+///
+/// Se ofrece solo cuando la lectura salio incompleta y quedan tomas: sacar
+/// otra cara de la caja suele completar el dato que falto, y lo ya leido no
+/// se pierde. El tope lo pone el backend en [AlmaApi.maxImagenes].
+/// Poner en `false` para volver a mandar una sola foto por consulta.
+const bool capturaVariasTomas = true;
 
 /// Camara real: saca la foto, la manda a /identificar y va al resultado.
 class PantallaCaptura extends StatefulWidget {
@@ -138,8 +140,10 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
           builder: (_) => PantallaResultado(
             identificacion: resultado,
             // Sin nada leido la primera foto no aporta: conviene rehacerla.
+            // Y con la dosis sin confirmar tampoco sirve otra toma, porque
+            // ahi el problema no es la lectura sino el registro oficial.
             puedeAgregarFoto: capturaVariasTomas &&
-                resultado.nivel == NivelLectura.parcial &&
+                resultado.estado == EstadoLectura.incompleto &&
                 tomas.length < AlmaApi.maxImagenes,
           ),
         ),

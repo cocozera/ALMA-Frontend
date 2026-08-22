@@ -44,7 +44,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
       final eleccion = await mostrarSinCuenta(context);
       if (!mounted) return;
       setState(() => _dialogoAbierto = false);
-      if (eleccion == null || eleccion == OpcionSinCuenta.seguirSinCuenta) {
+      if (eleccion == null || eleccion == OpcionSinCuenta.volverAlInicio) {
         return;
       }
       final Widget pantalla = eleccion == OpcionSinCuenta.crearCuenta

@@ -219,16 +219,16 @@ class EstilosAlma {
   /// Titulo del dialogo de cuenta.
   static const TextStyle tituloDialogo = TextStyle(
     fontFamily: familiaAlma,
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: FontWeight.bold,
     color: ColoresAlma.navy,
-    height: 1.15,
+    height: 1.2,
   );
 
   /// Cuerpo del dialogo de cuenta.
   static const TextStyle cuerpoDialogo = TextStyle(
     fontFamily: familiaAlma,
-    fontSize: 18,
+    fontSize: 17,
     color: ColoresAlma.azulOscuro,
     height: 1.45,
   );
