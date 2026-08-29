@@ -1,8 +1,8 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
 import '../diseno/tema.dart';
 import '../modelos/identificacion.dart';
+import '../opciones.dart';
 import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/tarjeta.dart';
@@ -160,7 +160,7 @@ class _PantallaResultadoState extends State<PantallaResultado> {
                         icono: Icons.photo_camera_outlined,
                       ),
                     ],
-                  if (kDebugMode) _DebugOcr(id: id),
+                  if (mostrarDiagnostico) _DebugOcr(id: id),
                   const SizedBox(height: MedidasAlma.separacion),
                 ],
               ),
@@ -311,7 +311,7 @@ class _TarjetaCampo extends StatelessWidget {
   }
 }
 
-/// Panel de diagnostico (solo en debug): texto crudo del OCR y su confianza.
+/// Panel de diagnostico (solo con [mostrarDiagnostico]): texto crudo del OCR y su confianza.
 class _DebugOcr extends StatelessWidget {
   const _DebugOcr({required this.id});
 

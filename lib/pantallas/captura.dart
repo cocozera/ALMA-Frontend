@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
-import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:image/image.dart' as img;
@@ -9,6 +9,7 @@ import 'package:image/image.dart' as img;
 import '../diseno/tema.dart';
 import '../modelos/identificacion.dart';
 import '../modelos/sesion.dart';
+import '../opciones.dart';
 import '../servicios/api.dart';
 import '../servicios/voz.dart';
 import '../widgets/botones.dart';
@@ -166,7 +167,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
         final motivo = e is ErrorApi
             ? e.mensaje
             : 'No se pudo procesar. Verificá que el servicio esté disponible.';
-        avisar(context, '$motivo${kDebugMode && e is! ErrorApi ? '\n$e' : ''}');
+        avisar(context, '$motivo${mostrarDiagnostico && e is! ErrorApi ? '\n$e' : ''}');
       }
     } finally {
       // Descongela: en el camino de error no se reinicio la camara.
