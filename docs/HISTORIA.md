@@ -647,3 +647,63 @@ dispositivo con lector de pantalla y las decisiones de diseño que el prototipo 
 abiertas.
 
 ---
+
+## 12. Voz propia de la aplicación (22-ago-2026)
+
+Hasta esta iteración ALMA no hablaba por sí misma: todo lo que debía comunicarse en
+voz alta se entregaba al lector de pantalla del sistema para que lo leyera. Ese
+canal tenía dos problemas. Con el lector apagado no sonaba nada, de modo que el
+botón "Escuchar" no cumplía lo que prometía para quien usa la aplicación sin
+TalkBack, que es una parte relevante del público con dificultades lectoras pero
+visión suficiente para manejar el teléfono. Además, el mecanismo de anuncios que
+se utilizaba quedó deprecado en Android 16.
+
+**El motor de síntesis del sistema.** Se incorporó la síntesis de voz del propio
+dispositivo, que funciona sin conexión y no envía el texto a ningún servicio
+externo. La elección del idioma recorre una lista ordenada por cercanía al habla
+del público de ALMA, empezando por el español rioplatense; si el equipo no tiene
+ninguna de esas variantes, se usa la que venga configurada, con el criterio de que
+un acento ajeno es preferible al silencio. No se fija la velocidad de locución: el
+motor respeta la que la persona eligió en las opciones de accesibilidad del
+sistema, que en este público suele estar ajustada a propósito. Un anuncio nuevo
+interrumpe al anterior en lugar de encolarse, porque lo que importa es lo último
+que ocurrió y no lo que ya dejó de estar en pantalla. Si el motor falla o no está
+disponible, la aplicación sigue funcionando y el error queda registrado en la
+consola. En Android fue necesario declarar en el manifiesto la consulta al
+servicio de síntesis, sin la cual el sistema lo oculta a la aplicación desde la
+versión 11.
+
+**Convivencia con el lector de pantalla.** Con dos voces disponibles, el riesgo
+pasa a ser que se superpongan: TalkBack lee la pantalla al entrar y, si la
+aplicación dice lo mismo por su cuenta, las dos locuciones se pisan y no se pueden
+interrumpir por separado. Se distinguió entonces entre lo que la aplicación dice
+por iniciativa propia al abrir o cambiar de pantalla, que se omite cuando hay un
+lector activo, y lo que la persona pide de manera explícita con "Escuchar", que se
+dice siempre. Los avisos breves, que ya se muestran en una región que el lector
+lee por sí mismo, siguen la primera regla.
+
+**Verificación.** La salida de voz se definió como una interfaz con dos
+implementaciones, la real y una silenciosa que registra lo dicho, de modo que las
+pruebas automatizadas puedan comprobar qué se anuncia sin depender de un motor de
+síntesis. Se agregaron pruebas que cubren la regla de convivencia en ambos
+sentidos.
+
+---
+
+## 13. Ocultamiento del diagnóstico en pantalla (28-ago-2026)
+
+Las compilaciones de desarrollo mostraban un panel con el texto crudo del OCR y su
+confianza en la pantalla de resultado, y agregaban el detalle técnico del error a
+los avisos de falla. Era útil durante el ajuste del reconocimiento, pero
+inconveniente en presentaciones y demostraciones, que se hacen con esas mismas
+compilaciones. Se reemplazó la condición atada al modo de compilación por una
+opción explícita, definida en un único lugar, que se activa a mano cuando hace
+falta diagnosticar y queda apagada por defecto. La versión de distribución no
+cambia: allí el diagnóstico nunca se mostraba.
+
+**Estado**: la aplicación cuenta con voz propia y el diagnóstico en pantalla queda
+apagado salvo pedido expreso. Continúan pendientes la revisión en dispositivo con
+lector de pantalla, la adecuación al contrato de reportes del backend y las
+decisiones de diseño que el prototipo dejó abiertas.
+
+---
