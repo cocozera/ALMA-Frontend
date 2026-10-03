@@ -99,6 +99,6 @@ void main() {
     // Sin `verificado` no se inventa una salvedad, y el texto se arma local.
     expect(id.dosis!.verificado, isTrue);
     expect(id.nivel, NivelLectura.parcial);
-    expect(textoDeResultado(id), 'Marca IBUPIRAC, droga ibuprofeno, dosis 600 mg.');
+    expect(textoDeResultado(id), 'Marca IBUPIRAC, droga ibuprofeno, dosis 600 miligramos.');
   });
 }

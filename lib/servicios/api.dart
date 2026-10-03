@@ -7,6 +7,7 @@ import 'package:http_parser/http_parser.dart';
 
 import '../modelos/cuenta.dart';
 import '../modelos/identificacion.dart';
+import '../modelos/reporte.dart';
 
 /// Una foto lista para enviar: bytes ya corregidos, nombre y tipo MIME.
 class ImagenCaptura {
@@ -190,6 +191,19 @@ class AlmaApi {
 
   /// DELETE /usuario/escaneos: vacia el historial entero.
   Future<void> vaciarHistorial() => _pedir('DELETE', '/usuario/escaneos');
+
+  /// POST /usuario/escaneos/{id}/reporte: avisa que la lectura estuvo mal, y
+  /// en que dato. Es idempotente: reportar de nuevo cambia el dato senalado.
+  Future<void> reportarEscaneo(int id, CampoReporte campo) => _pedir(
+        'POST',
+        '/usuario/escaneos/$id/reporte',
+        json: {'campo': campo.clave},
+      );
+
+  /// DELETE /usuario/escaneos/{id}/reporte: retira un reporte hecho por error.
+  /// Un reporte falso ensucia la metrica igual que uno que falta.
+  Future<void> retirarReporte(int id) =>
+      _pedir('DELETE', '/usuario/escaneos/$id/reporte');
 
   // "Mis medicamentos" (/usuario/guardados) no existe: el backend eliminó la
   // tabla y los endpoints porque no correspondían a ningún requerimiento.

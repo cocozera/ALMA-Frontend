@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:alma_frontend/modelos/cuenta.dart';
 import 'package:alma_frontend/modelos/identificacion.dart';
+import 'package:alma_frontend/modelos/reporte.dart';
 import 'package:alma_frontend/modelos/sesion.dart';
 import 'package:alma_frontend/pantallas/resultado.dart';
 import 'package:alma_frontend/servicios/api.dart';
@@ -71,7 +72,8 @@ void main() {
       expect(escaneo.verificado('dosis'), isFalse);
       // El dato se comunica igual, con la salvedad pegada.
       final texto = textoDeEscaneo(escaneo);
-      expect(texto, contains('650 mg'));
+      // La unidad se dice entera: un lector leeria "mg" como dos letras.
+      expect(texto, contains('650 miligramos'));
       expect(texto, contains('no se pudo confirmar'));
     });
 
@@ -88,6 +90,31 @@ void main() {
       expect(texto, contains('mupirocina'));
       expect(texto, isNot(contains('foto')));
       expect(texto, isNot(contains('intentar')));
+    });
+
+    test('un escaneo reportado y la identificacion con su id', () {
+      final escaneo = Escaneo.desdeJson(jsonDecode('''
+      {
+        "id": 6, "fecha": "2026-10-01T18:00:00-03:00",
+        "nivel": "completo", "confiable": true, "cantidad_imagenes": 1,
+        "marca": "IBUPIRAC", "droga": "ibuprofeno", "dosis": "600 mg",
+        "campos": [], "texto_ocr": null,
+        "reportado_en": "2026-10-01T18:02:00-03:00", "reporte_campo": "dosis"
+      }''') as Map<String, dynamic>);
+      expect(escaneo.reporte, CampoReporte.dosis);
+      expect(escaneo.conReporte(null).reporte, isNull);
+
+      final id = Identificacion.desdeJson(jsonDecode('''
+      {"confiable": true, "nivel": "completo", "mensaje": "",
+       "alertas": [], "advertencias": [], "escaneo_id": 6}''')
+          as Map<String, dynamic>);
+      expect(id.escaneoId, 6);
+
+      // Un backend anterior no manda el id: no hay nada que reportar.
+      final vieja = Identificacion.desdeJson(jsonDecode('''
+      {"confiable": true, "nivel": "completo", "mensaje": "",
+       "alertas": [], "advertencias": []}''') as Map<String, dynamic>);
+      expect(vieja.escaneoId, isNull);
     });
 
     test('un perfil', () {
@@ -210,6 +237,20 @@ void main() {
       await api.borrarEscaneo(3);
       expect(backend.autorizacion, 'Bearer un-token');
     });
+
+    test('el reporte manda solo cual dato fallo', () async {
+      backend.responder = (_) => _Respuesta(204, null);
+      final api = AlmaApi(baseUrl: backend.url)..token = 'un-token';
+
+      await api.reportarEscaneo(7, CampoReporte.dosis);
+      expect(backend.metodo, 'POST');
+      expect(backend.ruta, '/usuario/escaneos/7/reporte');
+      expect(backend.cuerpo, {'campo': 'dosis'});
+
+      await api.retirarReporte(7);
+      expect(backend.metodo, 'DELETE');
+      expect(backend.ruta, '/usuario/escaneos/7/reporte');
+    });
   });
 
   group('recordar la sesion', () {
@@ -329,6 +370,97 @@ void main() {
       expect(find.text('GUARDADO'), findsNothing);
     });
   });
+
+  group('reportar desde el resultado', () {
+    late _Backend backend;
+
+    Identificacion resultado({int? escaneoId}) => Identificacion(
+          confiable: true,
+          nivel: NivelLectura.completo,
+          mensaje: 'Es IBUPIRAC, ibuprofeno 600 miligramos.',
+          marca: const Campo(
+              valor: 'IBUPIRAC', confianza: 1, textoOcr: '', verificado: true),
+          droga: null,
+          dosis: null,
+          alertas: const [],
+          advertencias: const [],
+          escaneoId: escaneoId,
+        );
+
+    setUp(() async {
+      backend = await _Backend.arrancar();
+      SharedPreferences.setMockInitialValues({});
+      Sesion.actual.api = AlmaApi(baseUrl: backend.url);
+      await Sesion.actual.cerrar();
+    });
+
+    tearDown(() async {
+      await Sesion.actual.cerrar();
+      backend.cerrar();
+    });
+
+    testWidgets('sin escaneo guardado explica por que no se puede',
+        (tester) async {
+      await tester.pumpWidget(
+          MaterialApp(home: PantallaResultado(identificacion: resultado())));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Reportar'));
+      await tester.pumpAndSettle();
+
+      // No abre el dialogo: no habria a que escaneo dirigir el reporte.
+      expect(find.text('¿Qué dato estuvo mal?'), findsNothing);
+      expect(find.textContaining('hace falta una cuenta'), findsOneWidget);
+    });
+
+    testWidgets('con escaneo guardado se elige el dato y queda reportado',
+        (tester) async {
+      backend.responder = (_) => _Respuesta(204, null);
+      Sesion.actual.api.token = 'un-token';
+      await tester.pumpWidget(MaterialApp(
+          home: PantallaResultado(identificacion: resultado(escaneoId: 9))));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Reportar'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Qué dato estuvo mal?'), findsOneWidget);
+      // Sin reporte previo no hay nada que quitar.
+      expect(find.text('Quitar el reporte'), findsNothing);
+
+      await tester.tap(find.text('La dosis'));
+      await tester.pumpAndSettle();
+      await _esperarBackend(tester);
+
+      expect(backend.ruta, '/usuario/escaneos/9/reporte');
+      expect(backend.cuerpo, {'campo': 'dosis'});
+      expect(find.text('Reportado'), findsOneWidget);
+
+      // Al volver a tocarlo se puede retirar. Antes se deja ir el cartel de
+      // confirmacion, que mientras esta tapa la fila de botones.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reportado'));
+      await tester.pumpAndSettle();
+      expect(find.text('Quitar el reporte'), findsOneWidget);
+      await tester.tap(find.text('Quitar el reporte'));
+      await tester.pumpAndSettle();
+      await _esperarBackend(tester);
+
+      expect(backend.metodo, 'DELETE');
+      expect(find.text('Reportar'), findsOneWidget);
+    });
+  });
+}
+
+/// Da tiempo real a la consulta en curso: en las pruebas de pantalla el reloj
+/// es simulado, y un servidor de verdad no contesta en tiempo simulado.
+Future<void> _esperarBackend(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 60)));
+    await tester.pump();
+  }
+  await tester.pumpAndSettle();
 }
 
 /// Lo que el backend falso contesta a una consulta.
@@ -359,6 +491,10 @@ class _Backend {
   /// Cuerpo JSON de la ultima consulta, si lo tenia.
   Map<String, dynamic>? cuerpo;
 
+  /// Metodo y ruta de la ultima consulta.
+  String? metodo;
+  String? ruta;
+
   String get url => 'http://${_servidor.address.host}:${_servidor.port}';
 
   static Future<_Backend> arrancar() async =>
@@ -366,6 +502,8 @@ class _Backend {
 
   Future<void> _atender(HttpRequest peticion) async {
     autorizacion = peticion.headers.value('authorization');
+    metodo = peticion.method;
+    ruta = peticion.uri.path;
     final bytes = await peticion.fold<List<int>>(
       <int>[],
       (acumulado, trozo) => acumulado..addAll(trozo),

@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../diseno/tema.dart';
 import '../modelos/identificacion.dart';
+import '../modelos/reporte.dart';
+import '../modelos/sesion.dart';
 import '../opciones.dart';
 import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/tarjeta.dart';
+import 'reporte.dart';
 
 /// Como se presenta cada estado de lectura.
 ///
@@ -67,9 +70,38 @@ class _PantallaResultadoState extends State<PantallaResultado> {
         automatico: automatico,
       );
 
-  /// El reporte queda en la sesion: no hay endpoint de reporte en el backend.
-  void _reportar() {
-    avisar(context, 'Gracias. El resultado quedó marcado como incorrecto.');
+  /// Lo que ya se reporto de este resultado, para mostrar "Reportado" y poder
+  /// cambiarlo o retirarlo sin salir de la pantalla.
+  CampoReporte? _reporte;
+  bool _reportando = false;
+
+  /// Reporta desde aca mismo, con la caja en la mano: si hubiera que ir a
+  /// buscar el escaneo al historial despues, muchos errores no se reportarian.
+  Future<void> _reportar() async {
+    final escaneoId = widget.identificacion.escaneoId;
+    if (escaneoId == null) {
+      // Sin escaneo guardado no hay a que dirigir el reporte. Se explica en vez
+      // de deshabilitar el boton, que con lector de pantalla no dice por que.
+      avisar(
+        context,
+        Sesion.actual.hayCuenta
+            ? 'Este resultado no quedó guardado, así que no se puede reportar.'
+            : 'Para reportar un error hace falta una cuenta: sin cuenta el '
+                'escaneo no se guarda.',
+      );
+      return;
+    }
+    setState(() => _reportando = true);
+    final nuevo = await reportarEscaneo(
+      context,
+      escaneoId: escaneoId,
+      actual: _reporte,
+    );
+    if (!mounted) return;
+    setState(() {
+      _reporte = nuevo;
+      _reportando = false;
+    });
   }
 
   @override
@@ -230,8 +262,10 @@ class _PantallaResultadoState extends State<PantallaResultado> {
                       Expanded(
                         flex: 10,
                         child: BotonAlma(
-                          texto: 'Reportar',
-                          icono: Icons.priority_high,
+                          texto: _reporte == null ? 'Reportar' : 'Reportado',
+                          icono: _reporte == null
+                              ? Icons.priority_high
+                              : Icons.check,
                           estilo: EstiloBoton.destructivo,
                           forma: widget.puedeAgregarFoto
                               ? FormaBoton.columna
@@ -239,9 +273,12 @@ class _PantallaResultadoState extends State<PantallaResultado> {
                           alto: MedidasAlma.altoBotonMedio,
                           estiloTexto: EstilosAlma.botonMini,
                           // Sin datos leidos no hay resultado que reportar.
-                          onPressed: id.hayDatos ? _reportar : null,
-                          semantica:
-                              'Reportar. Avisá si la lectura es errónea.',
+                          onPressed:
+                              id.hayDatos && !_reportando ? _reportar : null,
+                          semantica: _reporte == null
+                              ? 'Reportar. Avisá si la lectura es errónea.'
+                              : 'Reportado: ${_reporte!.nombre}. Tocá para '
+                                  'cambiarlo o quitarlo.',
                         ),
                       ),
                     ],

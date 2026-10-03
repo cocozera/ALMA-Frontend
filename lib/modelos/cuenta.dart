@@ -6,6 +6,7 @@
 library;
 
 import 'identificacion.dart';
+import 'reporte.dart';
 
 /// Datos de la cuenta, de GET /usuario/perfil.
 class Perfil {
@@ -76,6 +77,7 @@ class Escaneo {
     required this.droga,
     required this.dosis,
     this.campos = const [],
+    this.reporte,
   });
 
   final int id;
@@ -93,6 +95,22 @@ class Escaneo {
 
   /// Detalle por campo. Puede venir vacio: la lista plana es la fuente.
   final List<CampoEscaneo> campos;
+
+  /// Que dato se reporto como incorrecto, o `null` si no se reporto.
+  final CampoReporte? reporte;
+
+  /// El mismo escaneo con otro estado de reporte, tras reportarlo o retirarlo.
+  Escaneo conReporte(CampoReporte? nuevo) => Escaneo(
+        id: id,
+        fecha: fecha,
+        nivel: nivel,
+        confiable: confiable,
+        marca: marca,
+        droga: droga,
+        dosis: dosis,
+        campos: campos,
+        reporte: nuevo,
+      );
 
   /// Hay al menos un dato comunicable.
   bool get hayDatos => marca != null || droga != null || dosis != null;
@@ -120,6 +138,7 @@ class Escaneo {
       droga: json['droga'] as String?,
       dosis: json['dosis'] as String?,
       campos: detalle,
+      reporte: CampoReporte.desde(json['reporte_campo'] as String?),
     );
   }
 }

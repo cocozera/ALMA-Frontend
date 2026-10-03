@@ -6,8 +6,13 @@ import '../modelos/sesion.dart';
 import '../servicios/api.dart';
 import '../servicios/voz.dart';
 import '../widgets/botones.dart';
+import '../widgets/dialogo_opciones.dart';
 import '../widgets/tarjeta.dart';
 import 'captura.dart';
+import 'reporte.dart';
+
+/// Lo que se puede hacer con un escaneo desde su boton de opciones.
+enum _AccionEscaneo { reportar, borrar }
 
 /// Identificaciones guardadas, de GET /usuario/escaneos. Solo existen con
 /// cuenta: sin sesion el backend no guarda nada y no hay historial que ver.
@@ -58,6 +63,137 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
     if (cantidad == 0) return 'Tu historial está vacío.';
     if (cantidad == 1) return 'Tenés 1 medicamento en el historial.';
     return 'Tenés $cantidad medicamentos en el historial.';
+  }
+
+  /// Opciones de un escaneo: reportarlo o borrarlo del historial.
+  Future<void> _opciones(Escaneo escaneo) async {
+    final accion = await mostrarOpciones<_AccionEscaneo?>(
+      context,
+      titulo: _tituloDe(escaneo),
+      icono: Icons.more_horiz,
+      opciones: [
+        OpcionDialogo(
+          texto: escaneo.reporte == null
+              ? 'Reportar un error'
+              : 'Cambiar el reporte',
+          icono: Icons.priority_high,
+          valor: _AccionEscaneo.reportar,
+        ),
+        const OpcionDialogo(
+          texto: 'Borrar del historial',
+          icono: Icons.delete_outline,
+          valor: _AccionEscaneo.borrar,
+          estilo: EstiloBoton.destructivo,
+        ),
+        const OpcionDialogo(
+          texto: 'Cancelar',
+          icono: Icons.chevron_left,
+          valor: null,
+          estilo: EstiloBoton.secundarioOscuro,
+        ),
+      ],
+    );
+    if (!mounted) return;
+    switch (accion) {
+      case _AccionEscaneo.reportar:
+        await _reportar(escaneo);
+      case _AccionEscaneo.borrar:
+        await _borrar(escaneo);
+      case null:
+        break;
+    }
+  }
+
+  Future<void> _reportar(Escaneo escaneo) async {
+    final nuevo = await reportarEscaneo(
+      context,
+      escaneoId: escaneo.id,
+      actual: escaneo.reporte,
+    );
+    if (!mounted || nuevo == escaneo.reporte) return;
+    setState(() {
+      _escaneos = [
+        for (final e in _escaneos)
+          e.id == escaneo.id ? e.conReporte(nuevo) : e,
+      ];
+    });
+  }
+
+  /// Pide confirmacion antes de un borrado: ninguno de los dos se deshace.
+  Future<bool> _confirmar(String titulo, String cuerpo) async {
+    final si = await mostrarOpciones<bool>(
+      context,
+      titulo: titulo,
+      cuerpo: cuerpo,
+      icono: Icons.delete_outline,
+      colorIcono: ColoresAlma.rojo,
+      opciones: const [
+        OpcionDialogo(
+          texto: 'Cancelar',
+          icono: Icons.chevron_left,
+          valor: false,
+          estilo: EstiloBoton.secundarioOscuro,
+        ),
+        OpcionDialogo(
+          texto: 'Borrar',
+          icono: Icons.delete_outline,
+          valor: true,
+          estilo: EstiloBoton.destructivo,
+        ),
+      ],
+    );
+    return si == true;
+  }
+
+  Future<void> _borrar(Escaneo escaneo) async {
+    final titulo = _tituloDe(escaneo);
+    final confirmado = await _confirmar(
+      '¿Borrar $titulo?',
+      'Se quita de tu historial. No se puede deshacer.',
+    );
+    if (!confirmado) return;
+    await _intentar(() async {
+      await _sesion.api.borrarEscaneo(escaneo.id);
+      if (!mounted) return;
+      setState(() {
+        _escaneos = [
+          for (final e in _escaneos)
+            if (e.id != escaneo.id) e,
+        ];
+      });
+      avisar(context, 'Se borró $titulo del historial.');
+    });
+  }
+
+  /// Borra todo el historial. Antes la unica forma era eliminar la cuenta
+  /// entera, y para un dato de salud eso es poco control.
+  Future<void> _vaciar() async {
+    final confirmado = await _confirmar(
+      '¿Borrar todo el historial?',
+      'Se borran todos tus escaneos. Tu cuenta sigue activa. '
+          'No se puede deshacer.',
+    );
+    if (!confirmado) return;
+    await _intentar(() async {
+      await _sesion.api.vaciarHistorial();
+      if (!mounted) return;
+      setState(() => _escaneos = const []);
+      avisar(context, 'Se borró todo tu historial.');
+    });
+  }
+
+  /// Corre una accion contra el backend y avisa si falla.
+  Future<void> _intentar(Future<void> Function() accion) async {
+    try {
+      await accion();
+    } on ErrorApi catch (e) {
+      final vencio = await _sesion.cerrarSiVencio(e);
+      if (!mounted) return;
+      avisar(
+        context,
+        vencio ? 'Tu sesión venció. Volvé a iniciar sesión.' : e.mensaje,
+      );
+    }
   }
 
   void _escanear() {
@@ -160,23 +296,46 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
     }
     return RefreshIndicator(
       onRefresh: _cargar,
-      child: ListView.separated(
+      child: ListView(
         padding: relleno,
-        itemCount: _escaneos.length,
-        separatorBuilder: (_, _) => const SizedBox(
-          height: MedidasAlma.separacion,
-        ),
-        itemBuilder: (_, indice) => _TarjetaEscaneo(escaneo: _escaneos[indice]),
+        children: [
+          for (final escaneo in _escaneos) ...[
+            _TarjetaEscaneo(
+              escaneo: escaneo,
+              onOpciones: () => _opciones(escaneo),
+            ),
+            const SizedBox(height: MedidasAlma.separacion),
+          ],
+          // Al final de la lista y no fija abajo: es una accion rara e
+          // irreversible, no tiene que quedar a mano de un toque distraido.
+          const SizedBox(height: MedidasAlma.separacion),
+          BotonAlma(
+            texto: 'Borrar todo el historial',
+            icono: Icons.delete_outline,
+            estilo: EstiloBoton.destructivo,
+            alto: MedidasAlma.altoBotonChico,
+            estiloTexto: EstilosAlma.botonChico,
+            onPressed: _vaciar,
+            semantica: 'Borrar todo el historial. Pide confirmación.',
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Un escaneo del historial: fecha, marca, detalle y el boton de escuchar.
+/// Como se nombra un escaneo: la marca, o la droga si la marca no se leyo.
+String _tituloDe(Escaneo escaneo) =>
+    escaneo.marca ?? escaneo.droga ?? 'No se pudo leer';
+
+/// Un escaneo del historial: fecha, marca, detalle, escuchar y opciones.
 class _TarjetaEscaneo extends StatelessWidget {
-  const _TarjetaEscaneo({required this.escaneo});
+  const _TarjetaEscaneo({required this.escaneo, required this.onOpciones});
 
   final Escaneo escaneo;
+
+  /// Abre las opciones del escaneo: reportarlo o borrarlo.
+  final VoidCallback onOpciones;
 
   @override
   Widget build(BuildContext context) {
@@ -184,7 +343,11 @@ class _TarjetaEscaneo extends StatelessWidget {
     final dosisSinConfirmar =
         escaneo.dosis != null && !escaneo.verificado('dosis');
     // Si no se leyo la marca, el titulo lo ocupa la droga y no se repite abajo.
-    final titulo = escaneo.marca ?? escaneo.droga ?? 'No se pudo leer';
+    final titulo = _tituloDe(escaneo);
+    final reporte = escaneo.reporte;
+    final reportado = reporte == null
+        ? ''
+        : ' Reportaste que ${reporte.nombre} estuvo mal.';
     final detalle = [
       if (escaneo.marca != null) escaneo.droga,
       escaneo.dosis,
@@ -196,7 +359,7 @@ class _TarjetaEscaneo extends StatelessWidget {
         children: [
           Expanded(
             child: Semantics(
-              label: '${_fechaRelativa(escaneo.fecha)}. $resumen',
+              label: '${_fechaRelativa(escaneo.fecha)}. $resumen$reportado',
               excludeSemantics: true,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -220,6 +383,14 @@ class _TarjetaEscaneo extends StatelessWidget {
                       style: EstilosAlma.subtitulo,
                     ),
                   ],
+                  if (reporte != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'Reportado: ${reporte.nombre}',
+                      style: EstilosAlma.subtitulo
+                          .copyWith(color: ColoresAlma.rojo),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -229,6 +400,12 @@ class _TarjetaEscaneo extends StatelessWidget {
             icono: Icons.volume_up,
             onPressed: () => anunciar(context, resumen),
             semantica: 'Escuchar $titulo.',
+          ),
+          const SizedBox(width: 10),
+          BotonCircular(
+            icono: Icons.more_horiz,
+            onPressed: onOpciones,
+            semantica: 'Opciones de $titulo: reportar un error o borrarlo.',
           ),
         ],
       ),
