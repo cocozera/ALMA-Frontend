@@ -127,7 +127,11 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
                   MedidasAlma.separacion,
                 ),
                 children: [
-                  CampoAlma(etiqueta: 'Nombre', controlador: _nombre),
+                  CampoAlma(
+                    etiqueta: 'Nombre',
+                    controlador: _nombre,
+                    pista: 'Tu nombre',
+                  ),
                   const SizedBox(height: MedidasAlma.separacion),
                   CampoAlma(
                     etiqueta: 'Apellido',
