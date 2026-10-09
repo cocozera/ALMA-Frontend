@@ -70,8 +70,8 @@ class _PantallaResultadoState extends State<PantallaResultado> {
         automatico: automatico,
       );
 
-  /// Lo que ya se reporto de este resultado, para mostrar "Reportado" y poder
-  /// cambiarlo o retirarlo sin salir de la pantalla.
+  /// Si ya se reporto este resultado, para mostrar "Reportado" y poder
+  /// retirarlo sin salir de la pantalla.
   CampoReporte? _reporte;
   bool _reportando = false;
 
@@ -277,8 +277,7 @@ class _PantallaResultadoState extends State<PantallaResultado> {
                               id.hayDatos && !_reportando ? _reportar : null,
                           semantica: _reporte == null
                               ? 'Reportar. Avisá si la lectura es errónea.'
-                              : 'Reportado: ${_reporte!.nombre}. Tocá para '
-                                  'cambiarlo o quitarlo.',
+                              : 'Reportado. Tocá para quitar el reporte.',
                         ),
                       ),
                     ],

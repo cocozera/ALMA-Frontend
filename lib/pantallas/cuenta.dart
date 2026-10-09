@@ -7,6 +7,7 @@ import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/tarjeta.dart';
 import 'historial.dart';
+import 'metricas.dart';
 
 /// "Mi cuenta": es opcional, pero es lo que hace que el historial se guarde.
 ///
@@ -152,6 +153,25 @@ class _PantallaCuentaState extends State<PantallaCuenta> {
                             ),
                     semantica: 'Mi historial. Medicamentos escaneados.',
                   ),
+                  // Solo para admin; el backend igual rechaza a cualquier otro.
+                  if (perfil?.esAdmin ?? false) ...[
+                    const SizedBox(height: MedidasAlma.separacion),
+                    BotonAlma(
+                      texto: 'Métricas',
+                      icono: Icons.bar_chart,
+                      estilo: EstiloBoton.secundarioAzul,
+                      alto: MedidasAlma.altoBotonMedio,
+                      estiloTexto: EstilosAlma.botonChico,
+                      onPressed: _ocupado
+                          ? null
+                          : () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const PantallaMetricas(),
+                                ),
+                              ),
+                      semantica: 'Métricas. Cómo está funcionando el escaneo.',
+                    ),
+                  ],
                   const SizedBox(height: MedidasAlma.separacion),
                   BotonAlma(
                     texto: 'Cerrar sesión',

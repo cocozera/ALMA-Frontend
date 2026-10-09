@@ -75,8 +75,8 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
         OpcionDialogo(
           texto: escaneo.reporte == null
               ? 'Reportar un error'
-              : 'Cambiar el reporte',
-          icono: Icons.priority_high,
+              : 'Quitar el reporte',
+          icono: escaneo.reporte == null ? Icons.priority_high : Icons.undo,
           valor: _AccionEscaneo.reportar,
         ),
         const OpcionDialogo(
@@ -104,12 +104,14 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
     }
   }
 
+  /// Reporta, o quita el reporte si ya estaba: la eleccion ya se hizo en las
+  /// opciones, no se vuelve a preguntar.
   Future<void> _reportar(Escaneo escaneo) async {
-    final nuevo = await reportarEscaneo(
-      context,
-      escaneoId: escaneo.id,
-      actual: escaneo.reporte,
-    );
+    final nuevo = escaneo.reporte == null
+        ? await reportarEscaneo(context, escaneoId: escaneo.id)
+        : (await quitarReporte(context, escaneoId: escaneo.id)
+            ? null
+            : escaneo.reporte);
     if (!mounted || nuevo == escaneo.reporte) return;
     setState(() {
       _escaneos = [
@@ -345,9 +347,8 @@ class _TarjetaEscaneo extends StatelessWidget {
     // Si no se leyo la marca, el titulo lo ocupa la droga y no se repite abajo.
     final titulo = _tituloDe(escaneo);
     final reporte = escaneo.reporte;
-    final reportado = reporte == null
-        ? ''
-        : ' Reportaste que ${reporte.nombre} estuvo mal.';
+    final reportado =
+        reporte == null ? '' : ' Reportaste un error en esta lectura.';
     final detalle = [
       if (escaneo.marca != null) escaneo.droga,
       escaneo.dosis,
@@ -386,7 +387,7 @@ class _TarjetaEscaneo extends StatelessWidget {
                   if (reporte != null) ...[
                     const SizedBox(height: 2),
                     Text(
-                      'Reportado: ${reporte.nombre}',
+                      'Reportado como error',
                       style: EstilosAlma.subtitulo
                           .copyWith(color: ColoresAlma.rojo),
                     ),

@@ -8,92 +8,107 @@ import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/dialogo_opciones.dart';
 
-/// Lo elegido en el dialogo: un dato a reportar, o `campo: null` para retirar
-/// el reporte que ya habia.
-typedef EleccionReporte = ({CampoReporte? campo});
+/// Lo que se dice y se muestra cuando el reporte quedo enviado.
+const String textoReportado =
+    'Gracias, quedó reportado que la lectura estuvo mal. Lo vamos a usar '
+    'para mejorar.';
 
-/// Etiquetas de las opciones: las mismas que encabezan las tarjetas del
-/// resultado, para que se reconozca de que dato se habla.
-String _etiqueta(CampoReporte campo) => switch (campo) {
-      CampoReporte.marca => 'El nombre',
-      CampoReporte.droga => 'El principio activo',
-      CampoReporte.dosis => 'La dosis',
-      CampoReporte.todo => 'Todo',
-    };
-
-/// Pregunta que dato estuvo mal. Con [actual] marca el ya reportado y ofrece
-/// ademas retirarlo. Devuelve `null` si se cancelo.
-Future<EleccionReporte?> mostrarReporte(
-  BuildContext context, {
-  CampoReporte? actual,
-}) {
-  return mostrarOpciones<EleccionReporte?>(
-    context,
-    titulo: '¿Qué dato estuvo mal?',
-    // Lo que viaja es solo cual dato fallo: ni la foto ni el texto leido.
-    cuerpo: 'Nos sirve para mejorar la lectura. Solo se envía cuál dato '
-        'falló.',
-    icono: Icons.priority_high,
-    colorIcono: ColoresAlma.rojo,
-    opciones: [
-      for (final campo in CampoReporte.values)
-        OpcionDialogo(
-          texto: _etiqueta(campo),
-          icono: campo == actual
-              ? Icons.check_circle
-              : Icons.radio_button_unchecked,
-          valor: (campo: campo),
-          semantica: campo == actual
-              ? '${_etiqueta(campo)}. Es lo que reportaste.'
-              : _etiqueta(campo),
-        ),
-      if (actual != null)
-        const OpcionDialogo(
-          texto: 'Quitar el reporte',
-          icono: Icons.undo,
-          valor: (campo: null),
-          estilo: EstiloBoton.destructivo,
-          semantica: 'Quitar el reporte. Para cuando se reportó por error.',
-        ),
-      const OpcionDialogo(
-        texto: 'Cancelar',
-        icono: Icons.chevron_left,
-        valor: null,
-        estilo: EstiloBoton.secundarioOscuro,
-      ),
-    ],
-  );
-}
-
-/// Pregunta que dato estuvo mal y lo manda al backend.
+/// Reporta el escaneo con un solo toque: no se pregunta que dato fallo,
+/// porque quien no ve o no lee no tiene por que saberlo. Si ya estaba
+/// reportado, ofrece quitar el reporte (por si se toco sin querer).
 ///
-/// Devuelve como quedo el reporte: el dato elegido, `null` si se retiro, o
-/// [actual] sin cambios si se cancelo o fallo el envio. Los dos desenlaces se
-/// avisan por cartel y por voz.
+/// Devuelve como quedo: [CampoReporte.todo] si quedo reportado, `null` si se
+/// quito, o [actual] sin cambios si se cancelo o fallo el envio.
 Future<CampoReporte?> reportarEscaneo(
   BuildContext context, {
   required int escaneoId,
   CampoReporte? actual,
 }) async {
-  final eleccion = await mostrarReporte(context, actual: actual);
-  if (eleccion == null || !context.mounted) return actual;
+  if (actual != null) {
+    final quitar = await mostrarOpciones<bool>(
+      context,
+      titulo: 'Ya reportaste este resultado',
+      cuerpo: '¿Querés quitar el reporte?',
+      icono: Icons.check_circle,
+      colorIcono: ColoresAlma.verde,
+      opciones: const [
+        OpcionDialogo(
+          texto: 'Quitar el reporte',
+          icono: Icons.undo,
+          valor: true,
+          estilo: EstiloBoton.destructivo,
+          semantica: 'Quitar el reporte. Para cuando se reportó por error.',
+        ),
+        OpcionDialogo(
+          texto: 'Dejarlo así',
+          icono: Icons.chevron_left,
+          valor: false,
+          estilo: EstiloBoton.secundarioOscuro,
+        ),
+      ],
+    );
+    if (quitar != true || !context.mounted) return actual;
+    return await quitarReporte(context, escaneoId: escaneoId) ? null : actual;
+  }
+
+  final enviado = await _enviar(
+    context,
+    () => Sesion.actual.api.reportarEscaneo(escaneoId),
+  );
+  if (!enviado) return null;
+  if (!context.mounted) return CampoReporte.todo;
+
+  // El cartel se anuncia solo al abrirse; "Fue sin querer" deshace el toque.
+  final deshacer = await mostrarOpciones<bool>(
+    context,
+    titulo: 'Reporte enviado',
+    cuerpo: textoReportado,
+    icono: Icons.check_circle,
+    colorIcono: ColoresAlma.verde,
+    opciones: const [
+      OpcionDialogo(
+        texto: 'Aceptar',
+        icono: Icons.check,
+        valor: false,
+        estilo: EstiloBoton.afirmativo,
+      ),
+      OpcionDialogo(
+        texto: 'Fue sin querer',
+        icono: Icons.undo,
+        valor: true,
+        estilo: EstiloBoton.secundarioOscuro,
+        semantica: 'Fue sin querer. Quita el reporte.',
+      ),
+    ],
+  );
+  if (deshacer != true || !context.mounted) return CampoReporte.todo;
+  return await quitarReporte(context, escaneoId: escaneoId)
+      ? null
+      : CampoReporte.todo;
+}
+
+/// Quita el reporte de un escaneo y lo avisa. Devuelve si se pudo.
+Future<bool> quitarReporte(
+  BuildContext context, {
+  required int escaneoId,
+}) async {
+  final ok = await _enviar(
+    context,
+    () => Sesion.actual.api.retirarReporte(escaneoId),
+  );
+  if (ok && context.mounted) avisar(context, 'Se quitó el reporte.');
+  return ok;
+}
+
+/// Hace la llamada y, si falla, lo avisa por cartel y por voz.
+Future<bool> _enviar(
+  BuildContext context,
+  Future<void> Function() llamada,
+) async {
   final sesion = Sesion.actual;
-  final campo = eleccion.campo;
   try {
-    if (campo == null) {
-      await sesion.api.retirarReporte(escaneoId);
-    } else {
-      await sesion.api.reportarEscaneo(escaneoId, campo);
-    }
-    if (context.mounted) {
-      avisar(
-        context,
-        campo == null
-            ? 'Se quitó el reporte.'
-            : 'Gracias. ${textoReportado(campo)}',
-      );
-    }
-    return campo;
+    await llamada();
+    return true;
   } on ErrorApi catch (e) {
     final vencio = await sesion.cerrarSiVencio(e);
     if (context.mounted) {
@@ -104,6 +119,6 @@ Future<CampoReporte?> reportarEscaneo(
             : e.mensaje,
       );
     }
-    return actual;
+    return false;
   }
 }

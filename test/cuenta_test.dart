@@ -4,8 +4,11 @@ import 'dart:typed_data';
 
 import 'package:alma_frontend/modelos/cuenta.dart';
 import 'package:alma_frontend/modelos/identificacion.dart';
+import 'package:alma_frontend/modelos/metricas.dart';
 import 'package:alma_frontend/modelos/reporte.dart';
 import 'package:alma_frontend/modelos/sesion.dart';
+import 'package:alma_frontend/pantallas/metricas.dart';
+import 'package:alma_frontend/pantallas/reporte.dart';
 import 'package:alma_frontend/pantallas/resultado.dart';
 import 'package:alma_frontend/servicios/api.dart';
 import 'package:alma_frontend/servicios/voz.dart';
@@ -238,14 +241,14 @@ void main() {
       expect(backend.autorizacion, 'Bearer un-token');
     });
 
-    test('el reporte manda solo cual dato fallo', () async {
+    test('el reporte es de un solo toque: siempre "todo"', () async {
       backend.responder = (_) => _Respuesta(204, null);
       final api = AlmaApi(baseUrl: backend.url)..token = 'un-token';
 
-      await api.reportarEscaneo(7, CampoReporte.dosis);
+      await api.reportarEscaneo(7);
       expect(backend.metodo, 'POST');
       expect(backend.ruta, '/usuario/escaneos/7/reporte');
-      expect(backend.cuerpo, {'campo': 'dosis'});
+      expect(backend.cuerpo, {'campo': 'todo'});
 
       await api.retirarReporte(7);
       expect(backend.metodo, 'DELETE');
@@ -413,8 +416,7 @@ void main() {
       expect(find.textContaining('hace falta una cuenta'), findsOneWidget);
     });
 
-    testWidgets('con escaneo guardado se elige el dato y queda reportado',
-        (tester) async {
+    testWidgets('un solo toque reporta y aparece el cartel', (tester) async {
       backend.responder = (_) => _Respuesta(204, null);
       Sesion.actual.api.token = 'un-token';
       await tester.pumpWidget(MaterialApp(
@@ -422,32 +424,165 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Reportar'));
-      await tester.pumpAndSettle();
-      expect(find.text('¿Qué dato estuvo mal?'), findsOneWidget);
-      // Sin reporte previo no hay nada que quitar.
-      expect(find.text('Quitar el reporte'), findsNothing);
-
-      await tester.tap(find.text('La dosis'));
-      await tester.pumpAndSettle();
       await _esperarBackend(tester);
 
+      // No se pregunta que dato fallo: se reporta todo de una.
       expect(backend.ruta, '/usuario/escaneos/9/reporte');
-      expect(backend.cuerpo, {'campo': 'dosis'});
+      expect(backend.cuerpo, {'campo': 'todo'});
+      expect(find.text('Reporte enviado'), findsOneWidget);
+      expect(find.text(textoReportado), findsOneWidget);
+
+      await tester.tap(find.text('Aceptar'));
+      await tester.pumpAndSettle();
       expect(find.text('Reportado'), findsOneWidget);
 
-      // Al volver a tocarlo se puede retirar. Antes se deja ir el cartel de
-      // confirmacion, que mientras esta tapa la fila de botones.
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
+      // Al volver a tocarlo se puede retirar.
       await tester.tap(find.text('Reportado'));
       await tester.pumpAndSettle();
-      expect(find.text('Quitar el reporte'), findsOneWidget);
+      expect(find.text('Ya reportaste este resultado'), findsOneWidget);
       await tester.tap(find.text('Quitar el reporte'));
-      await tester.pumpAndSettle();
       await _esperarBackend(tester);
 
       expect(backend.metodo, 'DELETE');
       expect(find.text('Reportar'), findsOneWidget);
+    });
+
+    testWidgets('"Fue sin querer" deshace el reporte', (tester) async {
+      backend.responder = (_) => _Respuesta(204, null);
+      Sesion.actual.api.token = 'un-token';
+      await tester.pumpWidget(MaterialApp(
+          home: PantallaResultado(identificacion: resultado(escaneoId: 9))));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Reportar'));
+      await _esperarBackend(tester);
+      await tester.tap(find.text('Fue sin querer'));
+      await _esperarBackend(tester);
+
+      expect(backend.metodo, 'DELETE');
+      expect(find.text('Reportar'), findsOneWidget);
+    });
+  });
+
+  group('metricas (solo admin)', () {
+    test('el perfil trae el rol', () {
+      Perfil perfil(String json) =>
+          Perfil.desdeJson(jsonDecode(json) as Map<String, dynamic>);
+      const base = '"id": 1, "email": "a@b.com", "nombre": "A", "apellido": "B"';
+      expect(perfil('{$base, "rol": "admin"}').esAdmin, isTrue);
+      expect(perfil('{$base, "rol": "usuario"}').esAdmin, isFalse);
+      // Un backend viejo sin el campo: nadie es admin.
+      expect(perfil('{$base}').esAdmin, isFalse);
+    });
+
+    test('parsea el tablero', () {
+      final m = Metricas.desdeJson(jsonDecode('''
+      {
+        "periodo": {"desde": null, "hasta": null},
+        "total_escaneos": 3,
+        "resumen": {"completos_sin_reporte": {"cantidad": 1, "pct": 33.3},
+                    "con_reporte": {"cantidad": 1, "pct": 33.3}},
+        "lectura": {"por_nivel": {"completo": {"cantidad": 2, "pct": 66.7},
+                                  "parcial": {"cantidad": 0, "pct": 0.0},
+                                  "insuficiente": {"cantidad": 1, "pct": 33.3}},
+                    "confiables_pct": 66.7},
+        "por_campo": {"dosis": {"cobertura_pct": 66.7, "confianza_media": 0.91,
+                                "verificados_pct": 100.0,
+                                "leidos_sin_reporte": {"cantidad": 1, "pct": 33.3}}},
+        "reportes": {"total": 1, "pct_sobre_escaneos": 33.3,
+                     "por_campo": {"marca": 0, "droga": 0, "dosis": 0, "todo": 1},
+                     "por_nivel": {"completo": 1, "parcial": 0, "insuficiente": 0}},
+        "confianza_media": {"sin_reporte": 0.95, "con_reporte": null},
+        "marcas_mas_reportadas": [{"marca": "IBUPIRAC", "reportes": 1,
+                                   "escaneos": 2, "pct": 50.0}],
+        "multicaptura": {"imagenes_por_escaneo": 1.33,
+                         "imagenes_por_escaneo_completo": 1.5},
+        "evolucion_semanal": [{"semana": "2026-10-05", "escaneos": 3,
+                               "completos_pct": 66.7, "reportados_pct": 33.3}],
+        "advertencia": "Sin reporte no es correcto."
+      }''') as Map<String, dynamic>);
+      expect(m.totalEscaneos, 3);
+      expect(m.completosSinReporte.cantidad, 1);
+      expect(m.porNivel['insuficiente']!.cantidad, 1);
+      expect(m.porCampo['dosis']!.leidosSinReporte.pct, 33.3);
+      expect(m.reportesPorCampo['todo'], 1);
+      expect(m.confianzaConReporte, isNull);
+      expect(m.marcasMasReportadas.single.marca, 'IBUPIRAC');
+      expect(m.evolucionSemanal.single.semana, DateTime(2026, 10, 5));
+    });
+
+    test('pide el periodo y el listado de reportes', () async {
+      final backend = await _Backend.arrancar();
+      addTearDown(backend.cerrar);
+      backend.responder = (peticion) => peticion.uri.path == '/metricas'
+          ? _Respuesta(200, {'total_escaneos': 0})
+          : _Respuesta(200, [
+              {
+                'id': 4,
+                'fecha': '2026-10-09T10:00:00-03:00',
+                'reportado_en': '2026-10-09T10:01:00-03:00',
+                'reporte_campo': 'todo',
+                'nivel': 'completo',
+                'confiable': true,
+                'cantidad_imagenes': 1,
+                'campos': {
+                  'marca': {
+                    'valor': 'IBUPIRAC',
+                    'confianza': 0.9,
+                    'verificado': true,
+                  },
+                },
+              },
+            ]);
+      final api = AlmaApi(baseUrl: backend.url)..token = 'un-token';
+
+      await api.metricas(desde: DateTime(2026, 10, 3));
+      expect(backend.ruta, '/metricas');
+      expect(backend.consulta, 'desde=2026-10-03');
+
+      final lista = await api.reportesAdmin();
+      expect(backend.ruta, '/metricas/reportes');
+      expect(backend.consulta, isEmpty);
+      expect(lista.single.valores['marca'], 'IBUPIRAC');
+    });
+
+    testWidgets('la pantalla muestra el tablero en un equipo chico',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 690);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final backend = await tester.runAsync(_Backend.arrancar);
+      addTearDown(backend!.cerrar);
+      backend.responder = (peticion) => peticion.uri.path == '/metricas'
+          ? _Respuesta(200, {
+              'total_escaneos': 3,
+              'resumen': {
+                'completos_sin_reporte': {'cantidad': 1, 'pct': 33.3},
+                'con_reporte': {'cantidad': 1, 'pct': 33.3},
+              },
+              'por_campo': {
+                'dosis': {
+                  'cobertura_pct': 66.7,
+                  'confianza_media': 0.91,
+                  'verificados_pct': 100.0,
+                  'leidos_sin_reporte': {'cantidad': 1, 'pct': 33.3},
+                },
+              },
+              'marcas_mas_reportadas': [
+                {'marca': 'IBUPIRAC', 'reportes': 1, 'escaneos': 2, 'pct': 50.0},
+              ],
+              'advertencia': 'Sin reporte no es correcto.',
+            })
+          : _Respuesta(200, []);
+      Sesion.actual.api = AlmaApi(baseUrl: backend.url)..token = 'un-token';
+
+      await tester.pumpWidget(const MaterialApp(home: PantallaMetricas()));
+      await _esperarBackend(tester);
+
+      expect(find.text('Completos y sin reporte'), findsOneWidget);
+      expect(find.text('1 (33.3 %)'), findsWidgets);
+      await tester.scrollUntilVisible(find.text('IBUPIRAC'), 200);
+      expect(find.text('1 de 2 (50 %)'), findsOneWidget);
     });
   });
 }
@@ -495,6 +630,9 @@ class _Backend {
   String? metodo;
   String? ruta;
 
+  /// Parametros de la URL de la ultima consulta (`desde=...`).
+  String? consulta;
+
   String get url => 'http://${_servidor.address.host}:${_servidor.port}';
 
   static Future<_Backend> arrancar() async =>
@@ -504,6 +642,7 @@ class _Backend {
     autorizacion = peticion.headers.value('authorization');
     metodo = peticion.method;
     ruta = peticion.uri.path;
+    consulta = peticion.uri.query;
     final bytes = await peticion.fold<List<int>>(
       <int>[],
       (acumulado, trozo) => acumulado..addAll(trozo),

@@ -1,7 +1,8 @@
 /// Que dato de una identificacion estuvo mal, segun quien la reporta.
 ///
-/// Es una lista cerrada a proposito: el backend no acepta texto libre, para que
-/// nadie termine escribiendo datos de su medicacion en un reporte.
+/// La app reporta siempre [todo], con un solo boton; los otros valores solo
+/// aparecen en escaneos reportados antes de ese cambio. Es una lista cerrada:
+/// el backend no acepta texto libre.
 enum CampoReporte {
   marca,
   droga,
@@ -27,8 +28,3 @@ enum CampoReporte {
     return null;
   }
 }
-
-/// La frase que confirma un reporte, para el cartel y para la voz.
-String textoReportado(CampoReporte campo) => campo == CampoReporte.todo
-    ? 'Quedó reportado que todo estuvo mal.'
-    : 'Quedó reportado que ${campo.nombre} estuvo mal.';

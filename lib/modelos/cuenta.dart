@@ -15,12 +15,19 @@ class Perfil {
     required this.email,
     required this.nombre,
     required this.apellido,
+    this.rol = 'usuario',
   });
 
   final int id;
   final String email;
   final String nombre;
   final String apellido;
+
+  /// `usuario` o `admin`. Lo asigna el servidor; la app solo lo lee.
+  final String rol;
+
+  /// Solo un admin ve el apartado de metricas.
+  bool get esAdmin => rol == 'admin';
 
   /// Nombre y apellido para mostrar, sin espacios de mas si falta alguno.
   String get nombreCompleto => [nombre, apellido]
@@ -33,6 +40,7 @@ class Perfil {
       email: json['email'] as String? ?? '',
       nombre: json['nombre'] as String? ?? '',
       apellido: json['apellido'] as String? ?? '',
+      rol: json['rol'] as String? ?? 'usuario',
     );
   }
 }
