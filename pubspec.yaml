@@ -41,6 +41,8 @@ dependencies:
   # Solo para recordar la sesion cuando la persona lo pide expresamente.
   shared_preferences: ^2.3.3
   flutter_tts: ^4.2.5
+  package_info_plus: ^10.2.2
+  ota_update: ^7.1.0
 
 dev_dependencies:
   flutter_test:

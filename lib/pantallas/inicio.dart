@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../diseno/tema.dart';
 import '../modelos/sesion.dart';
+import '../servicios/actualizacion.dart';
 import '../widgets/botones.dart';
 import 'captura.dart';
 import 'crear_cuenta.dart';
@@ -26,6 +27,14 @@ class _PantallaInicioState extends State<PantallaInicio> {
   /// ilegible. El prototipo hace lo mismo, ahi el fondo del dialogo no dibuja
   /// el encabezado.
   bool _dialogoAbierto = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Si el CI publico una version nueva, se ofrece al abrir la app.
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => ofrecerActualizacion(context));
+  }
 
   void _escanear() {
     Navigator.of(context).push(
