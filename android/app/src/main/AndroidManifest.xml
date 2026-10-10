@@ -1,9 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Internet: la app consulta al backend; sin esto el APK de release no conecta. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Camara: necesaria para fotografiar la caja del medicamento. -->
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
-        android:label="alma_frontend"
+        android:label="ALMA"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
