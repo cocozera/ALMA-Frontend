@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../diseno/tema.dart';
 import '../servicios/voz.dart';
@@ -34,6 +35,27 @@ class _Paso {
 /// Avisos de alcance y de camara, escuchables, antes de poder escanear.
 class PantallaOnboarding extends StatefulWidget {
   const PantallaOnboarding({super.key});
+
+  static const String _claveVisto = 'alma_onboarding_visto';
+
+  /// Si la persona ya paso por los avisos alguna vez en este telefono.
+  static Future<bool> yaVisto() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_claveVisto) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> _marcarVisto() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_claveVisto, true);
+    } catch (_) {
+      // Sin almacenamiento se vuelven a mostrar la proxima vez: no traba nada.
+    }
+  }
 
   @override
   State<PantallaOnboarding> createState() => _PantallaOnboardingState();
@@ -89,6 +111,9 @@ class _PantallaOnboardingState extends State<PantallaOnboarding> {
       _escuchar(automatico: true);
       return;
     }
+    // Los avisos se muestran una sola vez: desde la proxima apertura se
+    // entra directo al inicio, con la sesion ya abierta si estaba guardada.
+    PantallaOnboarding._marcarVisto();
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(builder: (_) => const PantallaInicio()),
     );
