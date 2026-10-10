@@ -41,18 +41,41 @@ jobs:
       BUILD: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: ¿Cambió la app desde la última versión publicada?
+        id: cambios
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "Publicación manual: se compila igual."; echo "publicar=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          PREVIO=$(curl -s "https://storage.googleapis.com/$BUCKET/version.json" | python3 -c "import sys,json; print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
+          if [ -z "$PREVIO" ] || ! git cat-file -e "$PREVIO^{commit}" 2>/dev/null; then
+            echo "Sin versión previa reconocible: se compila."; echo "publicar=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if git diff --name-only "$PREVIO" "$GITHUB_SHA" | grep -v '^android/gradle\.properties$' | grep -qE '^(lib/|android/|assets/|pubspec\.(yaml|lock)$)'; then
+            echo "Cambió la app desde $PREVIO: se publica una versión nueva."; echo "publicar=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Desde $PREVIO solo cambiaron docs, tests o el CI: no se publica."; echo "publicar=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-java@v4
+        if: steps.cambios.outputs.publicar == 'true'
         with:
           distribution: temurin
           java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.cambios.outputs.publicar == 'true'
       - uses: subosito/flutter-action@v2
+        if: steps.cambios.outputs.publicar == 'true'
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
       - name: Clave de firma
+        if: steps.cambios.outputs.publicar == 'true'
         run: echo "${{ secrets.ALMA_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/alma-release.jks"
       - name: Compilar APK firmado
+        if: steps.cambios.outputs.publicar == 'true'
         env:
           ALMA_KEYSTORE_PATH: ${{ runner.temp }}/alma-release.jks
           ALMA_KEYSTORE_PASSWORD: ${{ secrets.ALMA_KEYSTORE_PASSWORD }}
@@ -62,11 +85,14 @@ jobs:
           echo "BUILD=$BUILD" >> "$GITHUB_ENV"
           flutter build apk --release --build-number="$BUILD" --dart-define=ALMA_API_URL="$URL_API"
       - uses: google-github-actions/auth@v2
+        if: steps.cambios.outputs.publicar == 'true'
         with:
           workload_identity_provider: projects/724370530000/locations/global/workloadIdentityPools/github/providers/github-front
           service_account: github-front@project-9c17c3f7-e456-4ef4-aa6.iam.gserviceaccount.com
       - uses: google-github-actions/setup-gcloud@v2
+        if: steps.cambios.outputs.publicar == 'true'
       - name: Publicar
+        if: steps.cambios.outputs.publicar == 'true'
         run: |
           NOMBRE=$(grep '^version:' pubspec.yaml | cut -d' ' -f2 | cut -d+ -f1)
           APK="https://storage.googleapis.com/$BUCKET/alma-$BUILD.apk"

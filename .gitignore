@@ -34,3 +34,6 @@ ios/Flutter/Flutter.podspec
 .idea/
 *.iml
 .vscode/
+
+# Documentación: solo local
+*.md
