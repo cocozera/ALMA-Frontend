@@ -170,8 +170,80 @@ String _datos({String? marca, String? droga, String? dosis}) {
   final partes = <String>[];
   if (marca != null) partes.add('Marca $marca');
   if (droga != null) partes.add('droga $droga');
-  if (dosis != null) partes.add('dosis $dosis');
+  if (dosis != null) partes.add('dosis ${dosisHablada(dosis)}');
   return partes.isEmpty
       ? 'No se pudo leer ningún dato.'
       : '${partes.join(', ')}.';
+}
+
+/// Forma hablada de cada unidad: singular y plural.
+const Map<String, (String, String)> _unidadesHabladas = {
+  'mg': ('miligramo', 'miligramos'),
+  'mcg': ('microgramo', 'microgramos'),
+  'g': ('gramo', 'gramos'),
+  'ml': ('mililitro', 'mililitros'),
+  'ui': ('unidad internacional', 'unidades internacionales'),
+  '%': ('por ciento', 'por ciento'),
+};
+
+/// Otras grafias de la misma unidad.
+const Map<String, String> _unidadesEquivalentes = {
+  'µg': 'mcg',
+  'ug': 'mcg',
+  'u.i.': 'ui',
+  'u.i': 'ui',
+};
+
+final RegExp _unidadFinal =
+    RegExp(r'^(.*?)\s*(mg|mcg|µg|ug|g|ml|ui|%)$', caseSensitive: false);
+
+/// "2 g/100 ml": numerador y denominador con unidades propias, se leen "por".
+final RegExp _dosisRazon = RegExp(
+  r'^([\d.,/]+)\s*(mg|mcg|µg|ug|g|ml|ui|%)\s*/\s*([\d.,]*)\s*'
+  r'(mg|mcg|µg|ug|g|ml)$',
+  caseSensitive: false,
+);
+
+String? _hablarUnidad(String numero, String unidad) {
+  final clave = unidad.toLowerCase();
+  final formas = _unidadesHabladas[_unidadesEquivalentes[clave] ?? clave];
+  if (formas == null) return null;
+  final (singular, plural) = formas;
+  return '$numero ${numero.trim() == '1' ? singular : plural}'.trim();
+}
+
+/// La dosis como se dice en voz alta: "650 mg" pasa a "650 miligramos".
+///
+/// Replica `_dosis_hablada` del backend, que es quien arma el `mensaje` del
+/// resultado; aca hace falta para el historial, que se verbaliza en la app.
+/// Un lector de pantalla pronuncia "mg" como dos letras sueltas y lee la barra
+/// de una dosis combinada ("160/4.5 mcg"), que se dice "160 y 4.5 microgramos".
+///
+/// Solo se transforma la unidad: los numeros salen tal cual. Ante una forma
+/// que no se reconoce se devuelve intacta, porque es preferible que se
+/// pronuncie mal la unidad a alterar una cifra.
+String dosisHablada(String dosis) {
+  final texto = dosis.trim();
+  final razon = _dosisRazon.firstMatch(texto);
+  if (razon != null) {
+    final denominador = razon.group(3)!;
+    final izquierda = _hablarUnidad(razon.group(1)!, razon.group(2)!);
+    // "5 mg/ml" no lleva numero abajo: se lee "por mililitro".
+    final derecha = _hablarUnidad(
+      denominador.isEmpty ? '1' : denominador,
+      razon.group(4)!,
+    );
+    if (izquierda == null || derecha == null) return texto;
+    return '$izquierda por '
+        '${denominador.isEmpty ? derecha.substring(2) : derecha}';
+  }
+  final simple = _unidadFinal.firstMatch(texto);
+  if (simple == null) return texto;
+  var numero = simple.group(1)!;
+  final partes = numero.split('/').map((p) => p.trim()).toList();
+  if (partes.length > 1 && partes.every((p) => p.isNotEmpty)) {
+    numero = '${partes.sublist(0, partes.length - 1).join(', ')} y '
+        '${partes.last}';
+  }
+  return _hablarUnidad(numero, simple.group(2)!) ?? texto;
 }

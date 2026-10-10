@@ -121,6 +121,7 @@ class Identificacion {
     required this.advertencias,
     this.textoOcr = '',
     this.confianzaOcr = 0,
+    this.escaneoId,
   })  : _estadoRecibido = estado,
         _tituloRecibido = tituloEstado;
 
@@ -165,6 +166,12 @@ class Identificacion {
   /// Calidad de lectura del OCR, 0 a 100.
   final double confianzaOcr;
 
+  /// Id del escaneo en el historial, para poder reportarlo desde el resultado.
+  ///
+  /// Es `null` cuando no quedo guardado: consulta sin sesion, backend sin base
+  /// de datos o falla al guardar. En esos casos no hay nada que reportar.
+  final int? escaneoId;
+
   /// Hay al menos un dato comunicable. Un campo sin valor no cuenta.
   bool get hayDatos =>
       marca?.valor != null || droga?.valor != null || dosis?.valor != null;
@@ -202,6 +209,7 @@ class Identificacion {
       advertencias: textos('advertencias'),
       textoOcr: json['texto_ocr'] as String? ?? '',
       confianzaOcr: (json['confianza_ocr'] as num?)?.toDouble() ?? 0,
+      escaneoId: json['escaneo_id'] as int?,
     );
   }
 }

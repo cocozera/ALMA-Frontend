@@ -6,6 +6,7 @@
 library;
 
 import 'identificacion.dart';
+import 'reporte.dart';
 
 /// Datos de la cuenta, de GET /usuario/perfil.
 class Perfil {
@@ -14,12 +15,19 @@ class Perfil {
     required this.email,
     required this.nombre,
     required this.apellido,
+    this.rol = 'usuario',
   });
 
   final int id;
   final String email;
   final String nombre;
   final String apellido;
+
+  /// `usuario` o `admin`. Lo asigna el servidor; la app solo lo lee.
+  final String rol;
+
+  /// Solo un admin ve el apartado de metricas.
+  bool get esAdmin => rol == 'admin';
 
   /// Nombre y apellido para mostrar, sin espacios de mas si falta alguno.
   String get nombreCompleto => [nombre, apellido]
@@ -32,6 +40,7 @@ class Perfil {
       email: json['email'] as String? ?? '',
       nombre: json['nombre'] as String? ?? '',
       apellido: json['apellido'] as String? ?? '',
+      rol: json['rol'] as String? ?? 'usuario',
     );
   }
 }
@@ -76,6 +85,7 @@ class Escaneo {
     required this.droga,
     required this.dosis,
     this.campos = const [],
+    this.reporte,
   });
 
   final int id;
@@ -93,6 +103,22 @@ class Escaneo {
 
   /// Detalle por campo. Puede venir vacio: la lista plana es la fuente.
   final List<CampoEscaneo> campos;
+
+  /// Que dato se reporto como incorrecto, o `null` si no se reporto.
+  final CampoReporte? reporte;
+
+  /// El mismo escaneo con otro estado de reporte, tras reportarlo o retirarlo.
+  Escaneo conReporte(CampoReporte? nuevo) => Escaneo(
+        id: id,
+        fecha: fecha,
+        nivel: nivel,
+        confiable: confiable,
+        marca: marca,
+        droga: droga,
+        dosis: dosis,
+        campos: campos,
+        reporte: nuevo,
+      );
 
   /// Hay al menos un dato comunicable.
   bool get hayDatos => marca != null || droga != null || dosis != null;
@@ -120,6 +146,7 @@ class Escaneo {
       droga: json['droga'] as String?,
       dosis: json['dosis'] as String?,
       campos: detalle,
+      reporte: CampoReporte.desde(json['reporte_campo'] as String?),
     );
   }
 }

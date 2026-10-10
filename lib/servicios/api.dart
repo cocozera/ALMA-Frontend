@@ -7,6 +7,8 @@ import 'package:http_parser/http_parser.dart';
 
 import '../modelos/cuenta.dart';
 import '../modelos/identificacion.dart';
+import '../modelos/metricas.dart';
+import '../modelos/reporte.dart';
 
 /// Una foto lista para enviar: bytes ya corregidos, nombre y tipo MIME.
 class ImagenCaptura {
@@ -190,6 +192,51 @@ class AlmaApi {
 
   /// DELETE /usuario/escaneos: vacia el historial entero.
   Future<void> vaciarHistorial() => _pedir('DELETE', '/usuario/escaneos');
+
+  /// POST /usuario/escaneos/{id}/reporte: avisa que la lectura estuvo mal.
+  /// Siempre como "todo": la app no pregunta que dato fallo. Es idempotente.
+  Future<void> reportarEscaneo(int id) => _pedir(
+        'POST',
+        '/usuario/escaneos/$id/reporte',
+        json: {'campo': CampoReporte.todo.clave},
+      );
+
+  /// DELETE /usuario/escaneos/{id}/reporte: retira un reporte hecho por error.
+  /// Un reporte falso ensucia la metrica igual que uno que falta.
+  Future<void> retirarReporte(int id) =>
+      _pedir('DELETE', '/usuario/escaneos/$id/reporte');
+
+  // --- Metricas (solo admin) -----------------------------------------------
+
+  /// GET /metricas: el tablero de uso real. [desde] y [hasta] son dias
+  /// incluidos; sin ellos, todo el periodo. Un usuario comun recibe 403.
+  Future<Metricas> metricas({DateTime? desde, DateTime? hasta}) async {
+    final cuerpo = await _pedir('GET', '/metricas${_periodo(desde, hasta)}');
+    return Metricas.desdeJson(cuerpo as Map<String, dynamic>);
+  }
+
+  /// GET /metricas/reportes: los escaneos reportados, del mas reciente atras.
+  Future<List<ReporteAdmin>> reportesAdmin({
+    DateTime? desde,
+    DateTime? hasta,
+  }) async {
+    final cuerpo =
+        await _pedir('GET', '/metricas/reportes${_periodo(desde, hasta)}');
+    return [
+      for (final item in cuerpo as List<dynamic>)
+        ReporteAdmin.desdeJson(item as Map<String, dynamic>),
+    ];
+  }
+
+  /// Arma `?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` con lo que haya.
+  String _periodo(DateTime? desde, DateTime? hasta) {
+    String dia(DateTime d) => d.toIso8601String().substring(0, 10);
+    final partes = [
+      if (desde != null) 'desde=${dia(desde)}',
+      if (hasta != null) 'hasta=${dia(hasta)}',
+    ];
+    return partes.isEmpty ? '' : '?${partes.join('&')}';
+  }
 
   // "Mis medicamentos" (/usuario/guardados) no existe: el backend eliminó la
   // tabla y los endpoints porque no correspondían a ningún requerimiento.
