@@ -4,6 +4,7 @@ import '../diseno/tema.dart';
 import '../modelos/metricas.dart';
 import '../modelos/sesion.dart';
 import '../servicios/api.dart';
+import '../servicios/estado_servicio.dart';
 import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/tarjeta.dart';
@@ -59,6 +60,19 @@ class _PantallaMetricasState extends State<PantallaMetricas> {
   void initState() {
     super.initState();
     _cargar();
+    EstadoServicio.actual?.addListener(_alVolverElServicio);
+  }
+
+  /// Si la carga habia fallado por la caida, se reintenta sola al volver.
+  void _alVolverElServicio() {
+    final estado = EstadoServicio.actual;
+    if (estado != null && !estado.caido && _error != null && mounted) _cargar();
+  }
+
+  @override
+  void dispose() {
+    EstadoServicio.actual?.removeListener(_alVolverElServicio);
+    super.dispose();
   }
 
   Future<void> _cargar() async {
