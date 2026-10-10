@@ -66,6 +66,13 @@ class AlmaApi {
   /// historial: el login no puede ser una barrera para la funcion principal.
   String? token;
 
+  /// Se llama cuando una consulta no llega al backend (sin red, sin respuesta,
+  /// o el proxy contesta que la API no esta). Lo usa [EstadoServicio].
+  static void Function()? alFallarConexion;
+
+  /// 502 y 504 los responde el proxy cuando la API no esta levantada.
+  static bool _sinBackend(int codigo) => codigo == 502 || codigo == 504;
+
   /// Espera de las llamadas de cuenta: son JSON chico, no corren modelos.
   static const Duration esperaCuenta = Duration(seconds: 15);
 
@@ -119,11 +126,14 @@ class AlmaApi {
     try {
       flujo = await peticion.send().timeout(espera);
     } on TimeoutException {
+      alFallarConexion?.call();
       throw const ErrorApi(0, 'El servicio tardó demasiado en responder.');
     } catch (_) {
+      alFallarConexion?.call();
       throw const ErrorApi(0, 'No se pudo conectar con el servicio.');
     }
     final respuesta = await http.Response.fromStream(flujo);
+    if (_sinBackend(respuesta.statusCode)) alFallarConexion?.call();
     if (respuesta.statusCode != 200) {
       throw ErrorApi(respuesta.statusCode, _motivoImagen(respuesta.statusCode));
     }
@@ -271,10 +281,13 @@ class AlmaApi {
       final flujo = await peticion.send().timeout(esperaCuenta);
       respuesta = await http.Response.fromStream(flujo);
     } on TimeoutException {
+      alFallarConexion?.call();
       throw const ErrorApi(0, 'El servicio tardó demasiado en responder.');
     } catch (_) {
+      alFallarConexion?.call();
       throw const ErrorApi(0, 'No se pudo conectar con el servicio.');
     }
+    if (_sinBackend(respuesta.statusCode)) alFallarConexion?.call();
     if (respuesta.statusCode >= 400) {
       throw ErrorApi(respuesta.statusCode, _motivoCuenta(respuesta));
     }
@@ -308,6 +321,12 @@ class AlmaApi {
         return 'La imagen supera el tamaño permitido.';
       case 415:
         return 'El formato de la imagen no está soportado.';
+      case 429:
+        return 'Hiciste muchos escaneos seguidos. Esperá un minuto y volvé a '
+            'probar.';
+      case 503:
+        return 'El servicio está ocupado con otros escaneos. Probá de nuevo en '
+            'unos segundos.';
       default:
         return 'El servicio respondió $codigo.';
     }
@@ -327,6 +346,9 @@ class AlmaApi {
         return 'Ya existe.';
       case 422:
         return _detalle(respuesta) ?? 'Revisá los datos ingresados.';
+      case 429:
+        return 'Demasiados intentos seguidos. Esperá un minuto y volvé a '
+            'probar.';
       case 503:
         return 'El servicio de cuentas no está disponible en este momento.';
       default:
