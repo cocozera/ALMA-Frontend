@@ -1,4 +1,6 @@
 import 'package:alma_frontend/modelos/identificacion.dart';
+import 'package:alma_frontend/pantallas/crear_cuenta.dart';
+import 'package:alma_frontend/pantallas/login.dart';
 import 'package:alma_frontend/pantallas/resultado.dart';
 import 'package:alma_frontend/servicios/voz.dart';
 import 'package:flutter/material.dart';
@@ -77,5 +79,16 @@ void main() {
     await tester.pump();
 
     expect(dicha.dicho, ['Marca Ibuprofeno, dosis 600 miligramos.']);
+  });
+
+  testWidgets('iniciar sesión y crear cuenta se presentan al abrirse',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: PantallaLogin()));
+    await tester.pump();
+    expect(dicha.dicho.single, startsWith('Iniciar sesión. Completá'));
+
+    await tester.pumpWidget(const MaterialApp(home: PantallaCrearCuenta()));
+    await tester.pump();
+    expect(dicha.dicho.last, startsWith('Crear cuenta. Completá'));
   });
 }

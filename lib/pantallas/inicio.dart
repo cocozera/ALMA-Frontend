@@ -9,6 +9,7 @@ import 'crear_cuenta.dart';
 import 'cuenta.dart';
 import 'historial.dart';
 import 'login.dart';
+import 'onboarding.dart';
 import 'sin_cuenta.dart';
 
 /// Pantalla principal: una sola accion enorme, el unico gesto imprescindible.
@@ -47,10 +48,10 @@ class _PantallaInicioState extends State<PantallaInicio> {
   /// Si la persona termina abriendo sesion, se la lleva a donde queria ir en
   /// primer lugar: haber tocado "Mi historial" y terminar de vuelta en Inicio
   /// obligaria a rehacer el camino entero.
-  Future<void> _conSesion(Widget destino) async {
+  Future<void> _conSesion(Widget destino, MotivoSinCuenta motivo) async {
     if (!Sesion.actual.hayCuenta) {
       setState(() => _dialogoAbierto = true);
-      final eleccion = await mostrarSinCuenta(context);
+      final eleccion = await mostrarSinCuenta(context, motivo: motivo);
       if (!mounted) return;
       setState(() => _dialogoAbierto = false);
       if (eleccion == null || eleccion == OpcionSinCuenta.volverAlInicio) {
@@ -138,7 +139,10 @@ class _PantallaInicioState extends State<PantallaInicio> {
                       forma: FormaBoton.columna,
                       alto: MedidasAlma.altoBotonInicio,
                       estiloTexto: EstilosAlma.botonMini,
-                      onPressed: () => _conSesion(const PantallaCuenta()),
+                      onPressed: () => _conSesion(
+                        const PantallaCuenta(),
+                        MotivoSinCuenta.cuenta,
+                      ),
                       semantica: 'Mi cuenta. Datos de la cuenta.',
                     ),
                   ),
@@ -151,11 +155,30 @@ class _PantallaInicioState extends State<PantallaInicio> {
                       forma: FormaBoton.columna,
                       alto: MedidasAlma.altoBotonInicio,
                       estiloTexto: EstilosAlma.botonMini,
-                      onPressed: () => _conSesion(const PantallaHistorial()),
+                      onPressed: () => _conSesion(
+                        const PantallaHistorial(),
+                        MotivoSinCuenta.historial,
+                      ),
                       semantica: 'Mi historial. Escaneos anteriores.',
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 8),
+              BotonAlma(
+                texto: 'Ver los avisos de nuevo',
+                icono: Icons.info_outline,
+                estilo: EstiloBoton.secundarioOscuro,
+                forma: FormaBoton.filaCentrada,
+                alto: 52,
+                estiloTexto: EstilosAlma.botonMini,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const PantallaOnboarding(repaso: true),
+                  ),
+                ),
+                semantica: 'Ver los avisos de nuevo. Para qué sirve ALMA y '
+                    'cómo usa la cámara.',
               ),
             ],
           ),

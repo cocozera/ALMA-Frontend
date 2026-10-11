@@ -7,12 +7,21 @@ import '../widgets/botones.dart';
 /// Lo que eligio la persona en el dialogo de cuenta.
 enum OpcionSinCuenta { iniciarSesion, crearCuenta, volverAlInicio }
 
-const String _titulo = 'El historial necesita una cuenta';
+/// Que se toco sin sesion: el titulo nombra eso, no otra cosa.
+enum MotivoSinCuenta {
+  cuenta('Tu cuenta necesita una sesión'),
+  historial('El historial necesita una cuenta');
+
+  const MotivoSinCuenta(this.titulo);
+
+  final String titulo;
+}
+
 const String _cuerpo = 'Para escanear no hace falta cuenta.';
 
 /// Lo que se lee en voz: incluye las tres salidas, porque quien no ve la
 /// pantalla no puede descubrirlas de otro modo.
-const String _opciones = '$_titulo. $_cuerpo '
+String _opciones(MotivoSinCuenta motivo) => '${motivo.titulo}. $_cuerpo '
     'Tres opciones: entrar si ya tenés cuenta, crear una, '
     'o volver al inicio.';
 
@@ -21,18 +30,23 @@ const String _opciones = '$_titulo. $_cuerpo '
 /// Aparece cuando se toca algo que necesita sesion (cuenta o historial). La
 /// funcion principal de ALMA no pasa por aca a proposito: identificar un
 /// medicamento funciona sin cuenta y el login no puede ser una barrera.
-Future<OpcionSinCuenta?> mostrarSinCuenta(BuildContext context) {
+Future<OpcionSinCuenta?> mostrarSinCuenta(
+  BuildContext context, {
+  MotivoSinCuenta motivo = MotivoSinCuenta.historial,
+}) {
   return showGeneralDialog<OpcionSinCuenta>(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Cerrar',
     barrierColor: ColoresAlma.velo,
-    pageBuilder: (_, _, _) => const _DialogoSinCuenta(),
+    pageBuilder: (_, _, _) => _DialogoSinCuenta(motivo: motivo),
   );
 }
 
 class _DialogoSinCuenta extends StatefulWidget {
-  const _DialogoSinCuenta();
+  const _DialogoSinCuenta({required this.motivo});
+
+  final MotivoSinCuenta motivo;
 
   @override
   State<_DialogoSinCuenta> createState() => _DialogoSinCuentaState();
@@ -44,7 +58,7 @@ class _DialogoSinCuentaState extends State<_DialogoSinCuenta> {
     super.initState();
     // Quien no ve la pantalla necesita enterarse de que se abrio un dialogo.
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => anunciar(context, _opciones, automatico: true),
+      (_) => anunciar(context, _opciones(widget.motivo), automatico: true),
     );
   }
 
@@ -83,9 +97,9 @@ class _DialogoSinCuentaState extends State<_DialogoSinCuenta> {
                               color: ColoresAlma.azul,
                             ),
                             const SizedBox(width: 12),
-                            const Expanded(
+                            Expanded(
                               child: Text(
-                                _titulo,
+                                widget.motivo.titulo,
                                 style: EstilosAlma.tituloDialogo,
                               ),
                             ),
@@ -153,7 +167,7 @@ class _DialogoSinCuentaState extends State<_DialogoSinCuenta> {
                 estiloTexto: EstilosAlma.botonChico,
                 // Enumera las tres salidas: es el unico modo de descubrirlas
                 // sin ver la pantalla.
-                onPressed: () => anunciar(context, _opciones),
+                onPressed: () => anunciar(context, _opciones(widget.motivo)),
               ),
             ),
           ],

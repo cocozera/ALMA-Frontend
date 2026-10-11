@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'diseno/tema.dart';
 import 'modelos/sesion.dart';
+import 'pantallas/inicio.dart';
 import 'pantallas/onboarding.dart';
 import 'servicios/api.dart';
 import 'servicios/estado_servicio.dart';
@@ -20,12 +21,19 @@ Future<void> main() async {
     ..observar();
   EstadoServicio.actual = estado;
   AlmaApi.alFallarConexion = estado.reportarFalla;
-  runApp(AlmaApp(estado: estado));
+  final avisosVistos = await PantallaOnboarding.yaVisto();
+  runApp(AlmaApp(estado: estado, mostrarAvisos: !avisosVistos));
   estado.verificar();
 }
 
+/// Uno solo para toda la app: tambien escucha cuando pasa a segundo plano.
+final CortarVozAlNavegar _cortarVoz = CortarVozAlNavegar();
+
 class AlmaApp extends StatelessWidget {
-  const AlmaApp({super.key, this.estado});
+  const AlmaApp({super.key, this.estado, this.mostrarAvisos = true});
+
+  /// La primera vez se arranca por los avisos; despues, directo al inicio.
+  final bool mostrarAvisos;
 
   /// Si el servicio responde; en `null` (pruebas) no se muestra el aviso.
   final EstadoServicio? estado;
@@ -35,8 +43,9 @@ class AlmaApp extends StatelessWidget {
     return MaterialApp(
       title: 'ALMA',
       theme: temaAlma(),
-      // Se arranca por los avisos de alcance y de uso de la camara.
-      home: const PantallaOnboarding(),
+      // Los avisos de alcance y de camara, solo la primera vez.
+      home: mostrarAvisos ? const PantallaOnboarding() : const PantallaInicio(),
+      navigatorObservers: [_cortarVoz],
       // Por encima de cualquier pantalla: al volver el servicio se saca y la
       // persona sigue exactamente donde estaba.
       builder: (context, pantalla) {
@@ -69,7 +78,9 @@ class _ConAvisoState extends State<_ConAviso> {
 
   void _cambio() {
     final caido = widget.estado.caido;
-    if (_estabaCaido && !caido) voz.hablar(textoServicioVuelto);
+    // Por el mismo canal que el resto de los avisos: con TalkBack lo lee el
+    // cartel, sin TalkBack la voz de la app. Asi no se enciman dos voces.
+    if (_estabaCaido && !caido) avisar(context, textoServicioVuelto);
     _estabaCaido = caido;
     setState(() {});
   }
@@ -84,7 +95,8 @@ class _ConAvisoState extends State<_ConAviso> {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        widget.pantalla,
+        // Mientras esta caido, TalkBack no puede recorrer lo de abajo.
+        ExcludeSemantics(excluding: widget.estado.caido, child: widget.pantalla),
         if (widget.estado.caido) const Positioned.fill(child: FueraDeServicio()),
       ],
     );

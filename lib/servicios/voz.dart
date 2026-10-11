@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
@@ -43,22 +44,43 @@ class VozDelSistema implements SalidaHablada {
     'es',
   ];
 
+  /// Las ordenes al motor van en fila y en orden: un `stop` suelto que llega
+  /// tarde corta la frase que se acaba de empezar (pasa en motores como el de
+  /// Samsung).
+  Future<void> _fila = Future<void>.value();
+
+  /// Cada orden nueva deja sin efecto a las que esperan en la fila: un
+  /// "callar" seguido de un "hablar" termina siendo una sola frase.
+  int _turno = 0;
+
   @override
   void hablar(String texto) {
     if (texto.trim().isEmpty) return;
-    unawaited(_decir(texto));
+    final mio = ++_turno;
+    _encolar(() async {
+      if (mio != _turno) return;
+      await (_preparado ??= _preparar());
+      // Un anuncio nuevo reemplaza al anterior en vez de encolarse: lo que
+      // importa es lo ultimo que paso, no lo que ya no esta en pantalla.
+      await _intentar(() => _motor.stop());
+      // En el navegador, hablar justo despues de cancelar a veces no suena.
+      if (kIsWeb) await Future<void>.delayed(const Duration(milliseconds: 150));
+      if (mio != _turno) return;
+      await _intentar(() => _motor.speak(texto));
+    });
   }
 
   @override
-  void callar() => unawaited(_intentar(() => _motor.stop()));
+  void callar() {
+    final mio = ++_turno;
+    _encolar(() async {
+      if (mio != _turno) return;
+      await _intentar(() => _motor.stop());
+    });
+  }
 
-  Future<void> _decir(String texto) async {
-    await (_preparado ??= _preparar());
-    // Un anuncio nuevo reemplaza al anterior en vez de encolarse: lo que
-    // importa es lo ultimo que paso, no la fila de lo que ya no esta en
-    // pantalla.
-    await _intentar(() => _motor.stop());
-    await _intentar(() => _motor.speak(texto));
+  void _encolar(Future<void> Function() orden) {
+    _fila = _fila.then((_) => orden());
   }
 
   Future<void> _preparar() async {
@@ -97,8 +119,11 @@ class VozMuda implements SalidaHablada {
   @override
   void hablar(String texto) => dicho.add(texto);
 
+  /// Cuantas veces se pidio callar.
+  int callado = 0;
+
   @override
-  void callar() {}
+  void callar() => callado++;
 }
 
 /// La voz en uso. Las pruebas la reemplazan por una [VozMuda].
@@ -118,8 +143,21 @@ void anunciar(BuildContext contexto, String texto, {bool automatico = false}) {
       (MediaQuery.maybeAccessibleNavigationOf(contexto) ?? false)) {
     return;
   }
+  _ultimaFrase = DateTime.now();
   voz.hablar(texto);
 }
+
+/// Cuando empezo la ultima frase: lo que se dice justo al salir de una
+/// pantalla ("Cerraste la sesion") no se corta al volver atras.
+DateTime _ultimaFrase = DateTime.fromMillisecondsSinceEpoch(0);
+
+/// Olvida la ultima frase, como si hiciera rato que no se habla (pruebas).
+@visibleForTesting
+void olvidarUltimaFrase() =>
+    _ultimaFrase = DateTime.fromMillisecondsSinceEpoch(0);
+
+bool get _fraseRecien =>
+    DateTime.now().difference(_ultimaFrase) < const Duration(milliseconds: 500);
 
 /// Comunica algo que paso (un error, una confirmacion) por los dos canales.
 ///
@@ -246,4 +284,36 @@ String dosisHablada(String dosis) {
         '${partes.last}';
   }
   return _hablarUnidad(numero, simple.group(2)!) ?? texto;
+}
+
+/// Corta la voz al cambiar de pantalla, para adelante o para atras, y cuando
+/// la app pasa a segundo plano: lo de la pantalla que se dejo ya no sirve.
+/// No corta una frase que acaba de empezar al salir, como "Cerraste la
+/// sesion", ni al abrirse un dialogo, que se presenta solo.
+class CortarVozAlNavegar extends NavigatorObserver with WidgetsBindingObserver {
+  CortarVozAlNavegar() {
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PageRoute) voz.callar();
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (newRoute is PageRoute) voz.callar();
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (!_fraseRecien) voz.callar();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      voz.callar();
+    }
+  }
 }
