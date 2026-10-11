@@ -42,6 +42,7 @@ class AlmaApp extends StatelessWidget {
       theme: temaAlma(),
       // Los avisos de alcance y de camara, solo la primera vez.
       home: mostrarAvisos ? const PantallaOnboarding() : const PantallaInicio(),
+      navigatorObservers: [CortarVozAlNavegar()],
       // Por encima de cualquier pantalla: al volver el servicio se saca y la
       // persona sigue exactamente donde estaba.
       builder: (context, pantalla) {
@@ -74,7 +75,9 @@ class _ConAvisoState extends State<_ConAviso> {
 
   void _cambio() {
     final caido = widget.estado.caido;
-    if (_estabaCaido && !caido) voz.hablar(textoServicioVuelto);
+    // Por el mismo canal que el resto de los avisos: con TalkBack lo lee el
+    // cartel, sin TalkBack la voz de la app. Asi no se enciman dos voces.
+    if (_estabaCaido && !caido) avisar(context, textoServicioVuelto);
     _estabaCaido = caido;
     setState(() {});
   }
@@ -89,7 +92,8 @@ class _ConAvisoState extends State<_ConAviso> {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        widget.pantalla,
+        // Mientras esta caido, TalkBack no puede recorrer lo de abajo.
+        ExcludeSemantics(excluding: widget.estado.caido, child: widget.pantalla),
         if (widget.estado.caido) const Positioned.fill(child: FueraDeServicio()),
       ],
     );

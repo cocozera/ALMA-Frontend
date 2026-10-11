@@ -45,6 +45,19 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
     return null;
   }
 
+  @override
+  void initState() {
+    super.initState();
+    // Al abrirse dice que pantalla es; con TalkBack no, porque ya la lee el.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => anunciar(
+        context,
+        'Crear cuenta. Completá tu nombre, apellido, email y una contraseña. Tocá Escuchar el formulario para que te lea cada campo.',
+        automatico: true,
+      ),
+    );
+  }
+
   /// Lee el formulario en voz alta, diciendo que falta completar.
   void _escucharFormulario() {
     final problema = _problema();

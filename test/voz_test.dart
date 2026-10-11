@@ -1,4 +1,6 @@
 import 'package:alma_frontend/modelos/identificacion.dart';
+import 'package:alma_frontend/pantallas/crear_cuenta.dart';
+import 'package:alma_frontend/pantallas/login.dart';
 import 'package:alma_frontend/pantallas/resultado.dart';
 import 'package:alma_frontend/servicios/voz.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +13,7 @@ void main() {
   late VozMuda dicha;
 
   setUp(() {
+    reiniciarAvisoLegal();
     dicha = VozMuda();
     voz = dicha;
   });
@@ -57,7 +60,21 @@ void main() {
   ) async {
     await abrirResultado(tester, conLector: false);
 
+    // El primer resultado de la apertura suma la salvedad legal.
+    expect(dicha.dicho, ['Marca Ibuprofeno, dosis 600 miligramos. $avisoLegal']);
+  });
+
+  testWidgets('la salvedad legal suena una sola vez por apertura', (
+    tester,
+  ) async {
+    await abrirResultado(tester, conLector: false);
+    dicha.dicho.clear();
+    // Otra pantalla de resultado, como en el segundo escaneo.
+    await tester.pumpWidget(const SizedBox());
+    await abrirResultado(tester, conLector: false);
+
     expect(dicha.dicho, ['Marca Ibuprofeno, dosis 600 miligramos.']);
+    expect(find.textContaining('no reemplaza la consulta'), findsOneWidget);
   });
 
   testWidgets('con lector de pantalla, la app no se encima al abrir', (
@@ -77,5 +94,16 @@ void main() {
     await tester.pump();
 
     expect(dicha.dicho, ['Marca Ibuprofeno, dosis 600 miligramos.']);
+  });
+
+  testWidgets('iniciar sesión y crear cuenta se presentan al abrirse',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: PantallaLogin()));
+    await tester.pump();
+    expect(dicha.dicho.single, startsWith('Iniciar sesión. Completá'));
+
+    await tester.pumpWidget(const MaterialApp(home: PantallaCrearCuenta()));
+    await tester.pump();
+    expect(dicha.dicho.last, startsWith('Crear cuenta. Completá'));
   });
 }

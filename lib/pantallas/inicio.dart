@@ -9,6 +9,7 @@ import 'crear_cuenta.dart';
 import 'cuenta.dart';
 import 'historial.dart';
 import 'login.dart';
+import 'onboarding.dart';
 import 'sin_cuenta.dart';
 
 /// Pantalla principal: una sola accion enorme, el unico gesto imprescindible.
@@ -156,6 +157,22 @@ class _PantallaInicioState extends State<PantallaInicio> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 8),
+              BotonAlma(
+                texto: 'Ver los avisos de nuevo',
+                icono: Icons.info_outline,
+                estilo: EstiloBoton.secundarioOscuro,
+                forma: FormaBoton.filaCentrada,
+                alto: 52,
+                estiloTexto: EstilosAlma.botonMini,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const PantallaOnboarding(repaso: true),
+                  ),
+                ),
+                semantica: 'Ver los avisos de nuevo. Para qué sirve ALMA y '
+                    'cómo usa la cámara.',
               ),
             ],
           ),

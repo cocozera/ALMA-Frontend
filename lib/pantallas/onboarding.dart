@@ -34,7 +34,11 @@ class _Paso {
 
 /// Avisos de alcance y de camara, escuchables, antes de poder escanear.
 class PantallaOnboarding extends StatefulWidget {
-  const PantallaOnboarding({super.key});
+  const PantallaOnboarding({super.key, this.repaso = false});
+
+  /// Abierta desde el inicio para volver a ver los avisos: al terminar vuelve
+  /// atras en lugar de reemplazar la pantalla.
+  final bool repaso;
 
   static const String _claveVisto = 'alma_onboarding_visto';
 
@@ -69,8 +73,11 @@ class _PantallaOnboardingState extends State<PantallaOnboarding> {
       tramos: [
         ('ALMA sirve para ', false),
         ('identificar', true),
-        (' medicamentos.\n\nNo indica dosis ni tratamiento, y no reemplaza '
-            'la consulta con un profesional de la salud.', false),
+        (
+          ' medicamentos.\n\nNo indica dosis ni tratamiento, y no reemplaza '
+              'la consulta con un profesional de la salud.',
+          false,
+        ),
       ],
       accion: 'Entendí, seguir',
       iconoAccion: Icons.check,
@@ -81,8 +88,10 @@ class _PantallaOnboardingState extends State<PantallaOnboarding> {
       tramos: [
         ('ALMA usa la cámara para leer el envase.\n\n', false),
         ('No graba video', true),
-        (' ni guarda las imágenes. Podés quitar el permiso cuando quieras.',
-            false),
+        (
+          ' ni guarda las imágenes. Podés quitar el permiso cuando quieras.',
+          false,
+        ),
       ],
       accion: 'Permitir y seguir',
       iconoAccion: Icons.check,
@@ -106,9 +115,15 @@ class _PantallaOnboardingState extends State<PantallaOnboarding> {
       anunciar(context, _paso.textoPlano, automatico: automatico);
 
   void _continuar() {
+    // Avanzar es decidir seguir: lo que se estaba leyendo se corta.
+    voz.callar();
     if (_indice < _pasos.length - 1) {
       setState(() => _indice += 1);
       _escuchar(automatico: true);
+      return;
+    }
+    if (widget.repaso) {
+      Navigator.of(context).pop();
       return;
     }
     // Los avisos se muestran una sola vez: desde la proxima apertura se
@@ -134,49 +149,64 @@ class _PantallaOnboardingState extends State<PantallaOnboarding> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  InsigniaIcono(icono: paso.icono, color: ColoresAlma.azul),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Paso ${_indice + 1} de ${_pasos.length}',
-                          style: EstilosAlma.paso,
-                        ),
-                        Text(paso.titulo,
-                            style: EstilosAlma.tituloOnboarding),
-                      ],
+              // Al pasar de aviso cambia el contenido pero no la pantalla:
+              // como region viva, TalkBack lee el aviso nuevo por su cuenta.
+              Semantics(
+                liveRegion: true,
+                header: true,
+                label:
+                    'Paso ${_indice + 1} de ${_pasos.length}. '
+                    '${paso.titulo}. ${paso.textoPlano}',
+                excludeSemantics: true,
+                child: Row(
+                  children: [
+                    InsigniaIcono(icono: paso.icono, color: ColoresAlma.azul),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Paso ${_indice + 1} de ${_pasos.length}',
+                            style: EstilosAlma.paso,
+                          ),
+                          Text(
+                            paso.titulo,
+                            style: EstilosAlma.tituloOnboarding,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: 20),
               // El aviso es largo y no se puede recortar: en pantallas bajas o
               // con la letra agrandada tiene que poder scrollearse entero.
               Expanded(
                 child: SingleChildScrollView(
-                  child: TarjetaAlma(
-                    radio: MedidasAlma.radioTarjetaTexto,
-                    padding: const EdgeInsets.all(22),
-                    hijo: Text.rich(
-                      TextSpan(
-                        children: [
-                          for (final (texto, negrita) in paso.tramos)
-                            TextSpan(
-                              text: texto,
-                              style: negrita
-                                  ? const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: ColoresAlma.navy,
-                                    )
-                                  : null,
-                            ),
-                        ],
+                  // Ya lo lee la region viva de arriba; no se repite.
+                  child: ExcludeSemantics(
+                    child: TarjetaAlma(
+                      radio: MedidasAlma.radioTarjetaTexto,
+                      padding: const EdgeInsets.all(22),
+                      hijo: Text.rich(
+                        TextSpan(
+                          children: [
+                            for (final (texto, negrita) in paso.tramos)
+                              TextSpan(
+                                text: texto,
+                                style: negrita
+                                    ? const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: ColoresAlma.navy,
+                                      )
+                                    : null,
+                              ),
+                          ],
+                        ),
+                        style: EstilosAlma.cuerpo,
                       ),
-                      style: EstilosAlma.cuerpo,
                     ),
                   ),
                 ),
