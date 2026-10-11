@@ -13,7 +13,6 @@ void main() {
   late VozMuda dicha;
 
   setUp(() {
-    reiniciarAvisoLegal();
     dicha = VozMuda();
     voz = dicha;
   });
@@ -60,21 +59,7 @@ void main() {
   ) async {
     await abrirResultado(tester, conLector: false);
 
-    // El primer resultado de la apertura suma la salvedad legal.
-    expect(dicha.dicho, ['Marca Ibuprofeno, dosis 600 miligramos. $avisoLegal']);
-  });
-
-  testWidgets('la salvedad legal suena una sola vez por apertura', (
-    tester,
-  ) async {
-    await abrirResultado(tester, conLector: false);
-    dicha.dicho.clear();
-    // Otra pantalla de resultado, como en el segundo escaneo.
-    await tester.pumpWidget(const SizedBox());
-    await abrirResultado(tester, conLector: false);
-
     expect(dicha.dicho, ['Marca Ibuprofeno, dosis 600 miligramos.']);
-    expect(find.textContaining('no reemplaza la consulta'), findsOneWidget);
   });
 
   testWidgets('con lector de pantalla, la app no se encima al abrir', (

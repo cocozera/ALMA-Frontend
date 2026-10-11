@@ -7,6 +7,7 @@ import 'package:alma_frontend/modelos/identificacion.dart';
 import 'package:alma_frontend/modelos/metricas.dart';
 import 'package:alma_frontend/modelos/reporte.dart';
 import 'package:alma_frontend/modelos/sesion.dart';
+import 'package:alma_frontend/pantallas/inicio.dart';
 import 'package:alma_frontend/pantallas/metricas.dart';
 import 'package:alma_frontend/pantallas/reporte.dart';
 import 'package:alma_frontend/pantallas/resultado.dart';
@@ -282,6 +283,23 @@ void main() {
             })
           : _Respuesta(200, {'access_token': 'token-de-prueba'});
     }
+
+    testWidgets('con sesión, Mi cuenta y Mi historial entran sin cartel',
+        (tester) async {
+      backendConCuenta();
+      await tester.runAsync(() => Sesion.actual.iniciar(
+            email: 'ramiro@uade.edu.ar',
+            password: 'secreta123',
+          ));
+      await tester.pumpWidget(const MaterialApp(home: PantallaInicio()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Mi cuenta'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tu cuenta necesita una sesión'), findsNothing);
+      expect(find.text('El historial necesita una cuenta'), findsNothing);
+      expect(find.text('Cerrar sesión'), findsOneWidget);
+    });
 
     test('sin recordar, el token no queda en el dispositivo', () async {
       backendConCuenta();

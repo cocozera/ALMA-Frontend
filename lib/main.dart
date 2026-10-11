@@ -26,6 +26,9 @@ Future<void> main() async {
   estado.verificar();
 }
 
+/// Uno solo para toda la app: tambien escucha cuando pasa a segundo plano.
+final CortarVozAlNavegar _cortarVoz = CortarVozAlNavegar();
+
 class AlmaApp extends StatelessWidget {
   const AlmaApp({super.key, this.estado, this.mostrarAvisos = true});
 
@@ -42,7 +45,7 @@ class AlmaApp extends StatelessWidget {
       theme: temaAlma(),
       // Los avisos de alcance y de camara, solo la primera vez.
       home: mostrarAvisos ? const PantallaOnboarding() : const PantallaInicio(),
-      navigatorObservers: [CortarVozAlNavegar()],
+      navigatorObservers: [_cortarVoz],
       // Por encima de cualquier pantalla: al volver el servicio se saca y la
       // persona sigue exactamente donde estaba.
       builder: (context, pantalla) {

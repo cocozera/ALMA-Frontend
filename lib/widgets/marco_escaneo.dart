@@ -82,17 +82,6 @@ class _PintorMarco extends CustomPainter {
     esquina(der, _inset, -1, 1);
     esquina(_inset, aba, 1, -1);
     esquina(der, aba, -1, -1);
-
-    // Linea de barrido con resplandor, al 46 % de la altura como el prototipo.
-    final double medio = tam.height * 0.46;
-    final franja = Rect.fromLTWH(0, medio - _grosor / 2, tam.width, _grosor);
-    lienzo.drawRect(
-      franja,
-      Paint()
-        ..color = ColoresAlma.cyan.withValues(alpha: 0.6)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 11),
-    );
-    lienzo.drawRect(franja, Paint()..color = ColoresAlma.cyan);
   }
 
   @override

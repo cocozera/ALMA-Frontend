@@ -38,7 +38,9 @@ void main() {
     await tester.tap(find.text('Mi cuenta'));
     await tester.pumpAndSettle();
 
-    expect(find.text('El historial necesita una cuenta'), findsOneWidget);
+    // Nombra lo que se toco: la cuenta, no el historial.
+    expect(find.text('Tu cuenta necesita una sesión'), findsOneWidget);
+    expect(find.text('El historial necesita una cuenta'), findsNothing);
     expect(find.text('Crear una cuenta'), findsOneWidget);
     expect(find.text('Ya tengo cuenta'), findsOneWidget);
     expect(find.text('Volver al inicio'), findsOneWidget);
@@ -141,7 +143,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // La accion principal sigue disponible: la cuenta nunca es una barrera.
-    expect(find.text('El historial necesita una cuenta'), findsNothing);
+    expect(find.text('Tu cuenta necesita una sesión'), findsNothing);
     expect(find.text('Escanear\nmedicamento'), findsOneWidget);
   });
 }

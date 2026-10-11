@@ -54,13 +54,6 @@ class PantallaResultado extends StatefulWidget {
   State<PantallaResultado> createState() => _PantallaResultadoState();
 }
 
-/// El aviso legal ya se dijo en esta apertura de la app.
-bool _avisoLegalDicho = false;
-
-/// Vuelve a dejar pendiente el aviso legal, como al abrir la app (pruebas).
-@visibleForTesting
-void reiniciarAvisoLegal() => _avisoLegalDicho = false;
-
 class _PantallaResultadoState extends State<PantallaResultado> {
   @override
   void initState() {
@@ -71,15 +64,11 @@ class _PantallaResultadoState extends State<PantallaResultado> {
     );
   }
 
-  void _escuchar({bool automatico = false}) {
-    var texto = textoDeResultado(widget.identificacion);
-    // La salvedad suena en el primer resultado de cada apertura, no en todos.
-    if (automatico && !_avisoLegalDicho && widget.identificacion.hayDatos) {
-      _avisoLegalDicho = true;
-      texto = '$texto $avisoLegal';
-    }
-    anunciar(context, texto, automatico: automatico);
-  }
+  void _escuchar({bool automatico = false}) => anunciar(
+        context,
+        textoDeResultado(widget.identificacion),
+        automatico: automatico,
+      );
 
   /// Si ya se reporto este resultado, para mostrar "Reportado" y poder
   /// retirarlo sin salir de la pantalla.
@@ -204,15 +193,6 @@ class _PantallaResultadoState extends State<PantallaResultado> {
                       ),
                     ],
                   if (mostrarDiagnostico) _DebugOcr(id: id),
-                  if (id.hayDatos) ...[
-                    const SizedBox(height: MedidasAlma.separacion),
-                    const Text(
-                      'ALMA no reemplaza la consulta con un profesional de la '
-                      'salud.',
-                      textAlign: TextAlign.center,
-                      style: EstilosAlma.subtitulo,
-                    ),
-                  ],
                   const SizedBox(height: MedidasAlma.separacion),
                 ],
               ),

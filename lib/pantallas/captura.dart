@@ -26,6 +26,25 @@ import 'resultado.dart';
 /// Poner en `false` para volver a mandar una sola foto por consulta.
 const bool capturaVariasTomas = true;
 
+/// La guia completa de la camara ya se dijo en esta apertura de la app.
+bool _guiaCompletaDicha = false;
+
+/// Vuelve a dejar pendiente la guia completa, como al abrir la app (pruebas).
+@visibleForTesting
+void reiniciarGuiaCamara() => _guiaCompletaDicha = false;
+
+/// Lo que se dice al abrir la camara: la guia entera la primera vez de cada
+/// apertura de la app, despues solo que esta lista.
+String textoAperturaCamara({required bool primeraVez}) => primeraVez
+    ? 'Cámara lista. Apuntá al frente de la caja, a unos 20 centímetros, y '
+        'tocá el botón Sacar la foto, abajo de todo.'
+    : 'Cámara lista.';
+
+/// Como se dice el zoom: "Sin zoom" en el minimo, "Zoom de 1,5 veces" si no.
+String textoZoom(double nivel, {double minimo = 1}) => nivel <= minimo + 0.05
+    ? 'Sin zoom'
+    : 'Zoom de ${nivel.toStringAsFixed(1).replaceAll('.', ',')} veces';
+
 /// Camara real: saca la foto, la manda a /identificar y va al resultado.
 class PantallaCaptura extends StatefulWidget {
   const PantallaCaptura({super.key});
@@ -48,6 +67,15 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
   // Tomas ya enviadas del mismo envase: se reenvian juntas al agregar otra.
   final List<ImagenCaptura> _tomas = [];
 
+  // Lo ultimo que se anuncio de la pantalla: region viva para TalkBack.
+  String _anuncio = '';
+  double _zoom = 1, _zoomMin = 1, _zoomMax = 1, _zoomAlEmpezar = 1;
+  bool _linterna = false;
+  // Punto enfocado, en coordenadas del visor de 0 a 1; null = centro.
+  Offset? _puntoFoco;
+  // El circulo de enfoque se ve un momento y se va.
+  bool _mostrarCirculo = false;
+
   /// Guia de encuadre de la toma que sigue, segun cuantas ya se enviaron.
   String get _guiaToma {
     switch (_tomas.length) {
@@ -63,10 +91,22 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
   @override
   void initState() {
     super.initState();
-    _iniciarCamara();
+    _iniciarCamara(presentar: true);
   }
 
-  Future<void> _iniciarCamara() async {
+  /// Dice algo por voz y lo deja en la region viva, asi le llega igual a
+  /// quien usa TalkBack (la voz de la app se calla cuando hay lector).
+  void _decir(String texto) {
+    if (!mounted) return;
+    setState(() => _anuncio = texto);
+    anunciar(context, texto, automatico: true);
+  }
+
+  /// Lo que hizo una herramienta (zoom, linterna): por voz y, para TalkBack,
+  /// por la region viva del encabezado. Sin texto en pantalla.
+  void _herramienta(String texto) => _decir(texto);
+
+  Future<void> _iniciarCamara({bool presentar = false}) async {
     try {
       final camaras = await availableCameras();
       if (camaras.isEmpty) {
@@ -92,16 +132,108 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
         await controlador.dispose();
         return;
       }
+      await _configurar(controlador);
+      if (!mounted) return;
       setState(() => _camara = controlador);
+      if (presentar) {
+        _decir(textoAperturaCamara(primeraVez: !_guiaCompletaDicha));
+        _guiaCompletaDicha = true;
+      }
     } catch (e) {
-      setState(() => _error = 'No se pudo acceder a la cámara.\n$e');
+      setState(() => _error = 'No se pudo usar la cámara. Revisá que ALMA '
+          'tenga permiso para usarla, en los ajustes del teléfono.'
+          '${mostrarDiagnostico ? '\n$e' : ''}');
     }
+  }
+
+  /// Enfoque y luz automaticos, flash apagado (salvo la linterna) y el rango
+  /// de zoom. Cada cosa por separado: si el equipo o el navegador no la
+  /// soporta, se sigue sin ella.
+  Future<void> _configurar(CameraController c) async {
+    await _probar(() => c.setFocusMode(FocusMode.auto));
+    await _probar(() => c.setExposureMode(ExposureMode.auto));
+    // La camara se reinicia despues de cada foto y la luz se apaga con ella:
+    // el boton tiene que volver a mostrarla apagada.
+    _linterna = false;
+    await _probar(() => c.setFlashMode(FlashMode.off));
+    await _probar(() async {
+      _zoomMin = await c.getMinZoomLevel();
+      _zoomMax = await c.getMaxZoomLevel();
+    });
+    _zoom = _zoomMin;
+    _puntoFoco = null;
+  }
+
+  Future<void> _probar(Future<void> Function() accion) async {
+    try {
+      await accion();
+    } catch (_) {
+      // No soportado en este equipo: la camara funciona igual sin esto.
+    }
+  }
+
+  /// Enfoca y mide la luz en [punto] (de 0 a 1 dentro del visor).
+  Future<void> _enfocar(Offset punto) async {
+    final c = _camara;
+    if (c == null || _procesando) return;
+    // Se indica con el circulo, una vibracion corta y la voz. La vibracion
+    // "de seleccion" es tan suave que muchos equipos la ignoran.
+    await HapticFeedback.vibrate();
+    setState(() {
+      _puntoFoco = punto;
+      _mostrarCirculo = true;
+    });
+    await _probar(() => c.setFocusMode(FocusMode.auto));
+    if (c.value.focusPointSupported) await _probar(() => c.setFocusPoint(punto));
+    if (c.value.exposurePointSupported) {
+      await _probar(() => c.setExposurePoint(punto));
+    }
+    // Por voz y, para TalkBack, por la region viva del encabezado: sin
+    // cartel en pantalla.
+    _herramienta('Enfocado');
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (mounted && _puntoFoco == punto) setState(() => _mostrarCirculo = false);
+  }
+
+  Future<void> _cambiarZoom(double nivel, {bool avisar = false}) async {
+    final c = _camara;
+    if (c == null || _zoomMax <= _zoomMin) return;
+    final z = nivel.clamp(_zoomMin, _zoomMax).toDouble();
+    await _probar(() => c.setZoomLevel(z));
+    if (!mounted) return;
+    setState(() => _zoom = z);
+    if (avisar) _herramienta(_textoZoom);
+  }
+
+  String get _textoZoom => textoZoom(_zoom, minimo: _zoomMin);
+
+  Future<void> _alternarLinterna() async {
+    final c = _camara;
+    if (c == null) return;
+    final prender = !_linterna;
+    await _probar(
+        () => c.setFlashMode(prender ? FlashMode.torch : FlashMode.off));
+    if (!mounted) return;
+    setState(() => _linterna = prender);
+    _herramienta(prender ? 'Linterna prendida' : 'Linterna apagada');
+  }
+
+  /// Justo antes de la foto: enfoca (en el punto tocado o al centro), deja
+  /// que asiente y fija enfoque y luz para que no cambien al disparar.
+  Future<void> _fijarParaLaToma(CameraController c) async {
+    final punto = _puntoFoco ?? const Offset(0.5, 0.5);
+    await _probar(() => c.setFocusMode(FocusMode.auto));
+    if (c.value.focusPointSupported) await _probar(() => c.setFocusPoint(punto));
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    await _probar(() => c.setFocusMode(FocusMode.locked));
+    await _probar(() => c.setExposureMode(ExposureMode.locked));
   }
 
   Future<void> _capturar() async {
     final camara = _camara;
     if (camara == null || _procesando) return;
     setState(() => _procesando = true);
+    await _fijarParaLaToma(camara);
     // Confirma por vibracion que la foto se tomo, sin depender de la vista.
     await HapticFeedback.mediumImpact();
     try {
@@ -154,11 +286,9 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
         _tomas.clear();
       }
       if (mounted) setState(() => _fotoCapturada = null);
-      await _iniciarCamara();
       // Sin la vista, el unico aviso de que hay que sacar otra foto es la voz.
-      if (agregarOtra == true && mounted) {
-        anunciar(context, _guiaToma, automatico: true);
-      }
+      await _iniciarCamara(presentar: agregarOtra != true);
+      if (agregarOtra == true) _decir(_guiaToma);
     } catch (e) {
       if (mounted) {
         // El cliente ya traduce los codigos del backend a algo comunicable;
@@ -170,6 +300,12 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
         avisar(context, '$motivo${mostrarDiagnostico && e is! ErrorApi ? '\n$e' : ''}');
       }
     } finally {
+      // Si fallo, la camara sigue: vuelve al enfoque y la luz automaticos.
+      final c = _camara;
+      if (c != null) {
+        await _probar(() => c.setFocusMode(FocusMode.auto));
+        await _probar(() => c.setExposureMode(ExposureMode.auto));
+      }
       // Descongela: en el camino de error no se reinicio la camara.
       if (mounted) {
         setState(() {
@@ -195,8 +331,9 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
 
   /// Lo que se dice al pedir ayuda por voz: como encuadrar y como disparar.
   String get _ayuda =>
-      '$_guiaToma Tocá la pantalla o el botón de sacar la foto. '
-      'El teléfono vibra cuando la toma.';
+      '$_guiaToma Tocá el botón Sacar la foto, abajo de todo. Tocar la imagen '
+      'enfoca ese punto y con dos dedos acercás. El teléfono vibra cuando '
+      'saca la foto.';
 
   @override
   Widget build(BuildContext context) {
@@ -212,7 +349,13 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
                 MedidasAlma.margen,
                 14,
               ),
-              child: Column(
+              child: Row(
+                children: [
+              Expanded(
+              child: Semantics(
+                liveRegion: true,
+                label: _anuncio,
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -220,43 +363,46 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
                     style: EstilosAlma.tituloPantalla,
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    _procesando ? 'Esperá unos segundos' : 'Acercalo despacio',
-                    style: EstilosAlma.subtitulo,
-                  ),
+                  if (_procesando)
+                    const Text(
+                      'Esperá unos segundos',
+                      style: EstilosAlma.subtitulo,
+                    ),
+                ],
+              ),
+              ),
+              ),
+                  // Fuera del visor: con zoom no se toca sin querer.
+                  if (!kIsWeb && _camara != null && _fotoCapturada == null)
+                    _botonLinterna(puedeCapturar),
                 ],
               ),
             ),
-            // El visor tambien dispara: es el blanco de toque mas grande.
-            Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: MedidasAlma.margen),
-              child: Semantics(
-                button: puedeCapturar,
-                label: 'Sacar la foto. $_ayuda',
-                excludeSemantics: true,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: puedeCapturar ? _capturar : null,
-                  child: MarcoEscaneo(hijo: _vistaCamara()),
+            // El visor enfoca y hace zoom; la foto se saca solo con el boton,
+            // asi un toque a ciegas no dispara una toma movida.
+            // Ocupa el lugar libre: los botones de abajo quedan siempre a la vista.
+            Expanded(
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: MedidasAlma.margen),
+                child: _visor(puedeCapturar),
+              ),
+            ),
+            // Solo en la segunda y tercera foto: que cara de la caja sacar.
+            if (_tomas.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  MedidasAlma.margen,
+                  16,
+                  MedidasAlma.margen,
+                  0,
+                ),
+                child: FranjaInfo(
+                  texto: _guiaToma,
+                  icono: Icons.photo_camera_outlined,
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                MedidasAlma.margen,
-                16,
-                MedidasAlma.margen,
-                0,
-              ),
-              child: FranjaInfo(
-                texto: _tomas.isEmpty
-                    ? 'Vibra cuando lo reconozca'
-                    : _guiaToma,
-                icono: Icons.vibration,
-              ),
-            ),
-            const Spacer(),
+            const SizedBox(height: MedidasAlma.separacion),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 MedidasAlma.margen,
@@ -366,10 +512,128 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
         child: CircularProgressIndicator(color: ColoresAlma.cyanClaro),
       );
     }
-    // El preview es decorativo: la accion util es el boton de captura.
+    return ExcludeSemantics(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _preview(camara),
+          if (_puntoFoco != null && _mostrarCirculo)
+            Align(
+              alignment: Alignment(
+                _puntoFoco!.dx * 2 - 1,
+                _puntoFoco!.dy * 2 - 1,
+              ),
+              child: Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: ColoresAlma.cyanClaro, width: 2),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Tocar enfoca ahi, dos dedos hacen zoom. Con TalkBack: doble toque enfoca
+  /// al centro y deslizar hacia arriba o abajo acerca o aleja. Usa hasta su
+  /// alto de diseno, centrado; en pantallas bajas se achica.
+  Widget _visor(bool activo) {
+    const paso = 0.5;
+    return LayoutBuilder(
+      builder: (context, limites) {
+        final alto = limites.maxHeight < MedidasAlma.altoVisor
+            ? limites.maxHeight
+            : MedidasAlma.altoVisor;
+        return Align(
+          child: SizedBox(
+            height: alto,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Semantics(
+                    label: 'Visor de la cámara. $_guiaToma Tocá dos veces '
+                        'para enfocar al centro. Deslizá hacia arriba o hacia '
+                        'abajo para acercar o alejar.',
+                    value: _textoZoom,
+                    increasedValue: textoZoom(
+                      (_zoom + paso).clamp(_zoomMin, _zoomMax).toDouble(),
+                      minimo: _zoomMin,
+                    ),
+                    decreasedValue: textoZoom(
+                      (_zoom - paso).clamp(_zoomMin, _zoomMax).toDouble(),
+                      minimo: _zoomMin,
+                    ),
+                    onTap: activo ? () => _enfocar(const Offset(0.5, 0.5)) : null,
+                    onIncrease:
+                        activo ? () => _cambiarZoom(_zoom + paso, avisar: true) : null,
+                    onDecrease:
+                        activo ? () => _cambiarZoom(_zoom - paso, avisar: true) : null,
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapUp: activo
+                          ? (d) => _enfocar(Offset(
+                                (d.localPosition.dx / limites.maxWidth)
+                                    .clamp(0.0, 1.0),
+                                (d.localPosition.dy / alto).clamp(0.0, 1.0),
+                              ))
+                          : null,
+                      onScaleStart: activo ? (_) => _zoomAlEmpezar = _zoom : null,
+                      onScaleUpdate: activo
+                          ? (d) {
+                              if (d.pointerCount >= 2) {
+                                _cambiarZoom(_zoomAlEmpezar * d.scale);
+                              }
+                            }
+                          : null,
+                      onScaleEnd: activo
+                          ? (_) {
+                              if (_zoom != _zoomAlEmpezar) _herramienta(_textoZoom);
+                            }
+                          : null,
+                      child: MarcoEscaneo(alto: alto, hijo: _vistaCamara()),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Linterna redonda junto al titulo, de 56 x 56 para tocarla a ciegas.
+  Widget _botonLinterna(bool activo) {
     return Semantics(
-      label: 'Vista de la cámara. $_guiaToma',
-      child: ExcludeSemantics(child: _preview(camara)),
+      button: true,
+      toggled: _linterna,
+      label: _linterna
+          ? 'Linterna prendida. Tocá para apagarla.'
+          : 'Linterna. Prende la luz del teléfono, para lugares con poca luz.',
+      excludeSemantics: true,
+      child: Material(
+        color: _linterna ? ColoresAlma.azul : ColoresAlma.blanco,
+        shape: const CircleBorder(
+          side: BorderSide(color: ColoresAlma.bordeBoton, width: 2),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: activo ? _alternarLinterna : null,
+          child: SizedBox(
+            width: 56,
+            height: 56,
+            child: Icon(
+              _linterna ? Icons.flashlight_on : Icons.flashlight_off,
+              color: _linterna ? ColoresAlma.blanco : ColoresAlma.azul,
+              size: 28,
+            ),
+          ),
+        ),
+      ),
     );
   }
 

@@ -1,6 +1,7 @@
 import 'package:alma_frontend/main.dart';
 import 'package:alma_frontend/pantallas/onboarding.dart';
 import 'package:alma_frontend/servicios/voz.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -64,5 +65,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Escanear\nmedicamento'), findsOneWidget);
     expect(find.text('Ver los avisos de nuevo'), findsOneWidget);
+  });
+
+  testWidgets('salir de una pantalla corta la voz, salvo lo que se dice al salir',
+      (tester) async {
+    final muda = VozMuda();
+    voz = muda;
+    final navegador = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(
+      navigatorKey: navegador,
+      navigatorObservers: [CortarVozAlNavegar()],
+      home: const SizedBox(),
+    ));
+    navegador.currentState!.push(MaterialPageRoute<void>(
+      builder: (contexto) => Builder(builder: (contexto) {
+        return TextButton(
+          onPressed: () {
+            anunciar(contexto, 'Cerraste la sesión.');
+            Navigator.of(contexto).pop();
+          },
+          child: const Text('salir avisando'),
+        );
+      }),
+    ));
+    await tester.pumpAndSettle();
+
+    // Volver atras sin decir nada corta lo que estaba sonando.
+    olvidarUltimaFrase();
+    final antes = muda.callado;
+    navegador.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(muda.callado, antes + 1);
+
+    // Un aviso dicho justo al salir no se corta.
+    navegador.currentState!.push(MaterialPageRoute<void>(
+      builder: (contexto) => TextButton(
+        onPressed: () {
+          anunciar(contexto, 'Cerraste la sesión.');
+          Navigator.of(contexto).pop();
+        },
+        child: const Text('salir avisando'),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final alSalir = muda.callado;
+    await tester.tap(find.text('salir avisando'));
+    await tester.pumpAndSettle();
+    expect(muda.callado, alSalir);
+    expect(muda.dicho.last, 'Cerraste la sesión.');
   });
 }
