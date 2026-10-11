@@ -143,8 +143,21 @@ void anunciar(BuildContext contexto, String texto, {bool automatico = false}) {
       (MediaQuery.maybeAccessibleNavigationOf(contexto) ?? false)) {
     return;
   }
+  _ultimaFrase = DateTime.now();
   voz.hablar(texto);
 }
+
+/// Cuando empezo la ultima frase: lo que se dice justo al salir de una
+/// pantalla ("Cerraste la sesion") no se corta al volver atras.
+DateTime _ultimaFrase = DateTime.fromMillisecondsSinceEpoch(0);
+
+/// Olvida la ultima frase, como si hiciera rato que no se habla (pruebas).
+@visibleForTesting
+void olvidarUltimaFrase() =>
+    _ultimaFrase = DateTime.fromMillisecondsSinceEpoch(0);
+
+bool get _fraseRecien =>
+    DateTime.now().difference(_ultimaFrase) < const Duration(milliseconds: 500);
 
 /// Comunica algo que paso (un error, una confirmacion) por los dos canales.
 ///
@@ -273,10 +286,15 @@ String dosisHablada(String dosis) {
   return _hablarUnidad(numero, simple.group(2)!) ?? texto;
 }
 
-/// Corta la voz cuando se abre una pantalla nueva: si la persona avanzo, ya no
-/// quiere escuchar lo de la anterior. No actua al volver atras ni con los
-/// dialogos, para no cortar un aviso que se dice justo antes de cerrar algo.
-class CortarVozAlNavegar extends NavigatorObserver {
+/// Corta la voz al cambiar de pantalla, para adelante o para atras, y cuando
+/// la app pasa a segundo plano: lo de la pantalla que se dejo ya no sirve.
+/// No corta una frase que acaba de empezar al salir, como "Cerraste la
+/// sesion", ni al abrirse un dialogo, que se presenta solo.
+class CortarVozAlNavegar extends NavigatorObserver with WidgetsBindingObserver {
+  CortarVozAlNavegar() {
+    WidgetsBinding.instance.addObserver(this);
+  }
+
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (route is PageRoute) voz.callar();
@@ -286,9 +304,16 @@ class CortarVozAlNavegar extends NavigatorObserver {
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
     if (newRoute is PageRoute) voz.callar();
   }
-}
 
-/// La salvedad legal, en pantalla en cada resultado y en voz una vez por
-/// apertura de la app.
-const String avisoLegal =
-    'Recordá que ALMA no reemplaza la consulta con un profesional de la salud.';
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (!_fraseRecien) voz.callar();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      voz.callar();
+    }
+  }
+}
