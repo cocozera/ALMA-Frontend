@@ -152,8 +152,10 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
   Future<void> _configurar(CameraController c) async {
     await _probar(() => c.setFocusMode(FocusMode.auto));
     await _probar(() => c.setExposureMode(ExposureMode.auto));
-    await _probar(
-        () => c.setFlashMode(_linterna ? FlashMode.torch : FlashMode.off));
+    // La camara se reinicia despues de cada foto y la luz se apaga con ella:
+    // el boton tiene que volver a mostrarla apagada.
+    _linterna = false;
+    await _probar(() => c.setFlashMode(FlashMode.off));
     await _probar(() async {
       _zoomMin = await c.getMinZoomLevel();
       _zoomMax = await c.getMaxZoomLevel();
@@ -174,8 +176,8 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
   Future<void> _enfocar(Offset punto) async {
     final c = _camara;
     if (c == null || _procesando) return;
-    // Se indica con el circulo y una vibracion corta, sin cartel ni voz. La
-    // vibracion "de seleccion" es tan suave que muchos equipos la ignoran.
+    // Se indica con el circulo, una vibracion corta y la voz. La vibracion
+    // "de seleccion" es tan suave que muchos equipos la ignoran.
     await HapticFeedback.vibrate();
     setState(() {
       _puntoFoco = punto;
@@ -186,6 +188,9 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     if (c.value.exposurePointSupported) {
       await _probar(() => c.setExposurePoint(punto));
     }
+    // Por voz y, para TalkBack, por la region viva del encabezado: sin
+    // cartel en pantalla.
+    _herramienta('Enfocado');
     await Future<void>.delayed(const Duration(milliseconds: 900));
     if (mounted && _puntoFoco == punto) setState(() => _mostrarCirculo = false);
   }
