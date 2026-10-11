@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
@@ -43,22 +44,43 @@ class VozDelSistema implements SalidaHablada {
     'es',
   ];
 
+  /// Las ordenes al motor van en fila y en orden: un `stop` suelto que llega
+  /// tarde corta la frase que se acaba de empezar (pasa en motores como el de
+  /// Samsung).
+  Future<void> _fila = Future<void>.value();
+
+  /// Cada orden nueva deja sin efecto a las que esperan en la fila: un
+  /// "callar" seguido de un "hablar" termina siendo una sola frase.
+  int _turno = 0;
+
   @override
   void hablar(String texto) {
     if (texto.trim().isEmpty) return;
-    unawaited(_decir(texto));
+    final mio = ++_turno;
+    _encolar(() async {
+      if (mio != _turno) return;
+      await (_preparado ??= _preparar());
+      // Un anuncio nuevo reemplaza al anterior en vez de encolarse: lo que
+      // importa es lo ultimo que paso, no lo que ya no esta en pantalla.
+      await _intentar(() => _motor.stop());
+      // En el navegador, hablar justo despues de cancelar a veces no suena.
+      if (kIsWeb) await Future<void>.delayed(const Duration(milliseconds: 150));
+      if (mio != _turno) return;
+      await _intentar(() => _motor.speak(texto));
+    });
   }
 
   @override
-  void callar() => unawaited(_intentar(() => _motor.stop()));
+  void callar() {
+    final mio = ++_turno;
+    _encolar(() async {
+      if (mio != _turno) return;
+      await _intentar(() => _motor.stop());
+    });
+  }
 
-  Future<void> _decir(String texto) async {
-    await (_preparado ??= _preparar());
-    // Un anuncio nuevo reemplaza al anterior en vez de encolarse: lo que
-    // importa es lo ultimo que paso, no la fila de lo que ya no esta en
-    // pantalla.
-    await _intentar(() => _motor.stop());
-    await _intentar(() => _motor.speak(texto));
+  void _encolar(Future<void> Function() orden) {
+    _fila = _fila.then((_) => orden());
   }
 
   Future<void> _preparar() async {
@@ -97,8 +119,11 @@ class VozMuda implements SalidaHablada {
   @override
   void hablar(String texto) => dicho.add(texto);
 
+  /// Cuantas veces se pidio callar.
+  int callado = 0;
+
   @override
-  void callar() {}
+  void callar() => callado++;
 }
 
 /// La voz en uso. Las pruebas la reemplazan por una [VozMuda].
@@ -247,3 +272,23 @@ String dosisHablada(String dosis) {
   }
   return _hablarUnidad(numero, simple.group(2)!) ?? texto;
 }
+
+/// Corta la voz cuando se abre una pantalla nueva: si la persona avanzo, ya no
+/// quiere escuchar lo de la anterior. No actua al volver atras ni con los
+/// dialogos, para no cortar un aviso que se dice justo antes de cerrar algo.
+class CortarVozAlNavegar extends NavigatorObserver {
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PageRoute) voz.callar();
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (newRoute is PageRoute) voz.callar();
+  }
+}
+
+/// La salvedad legal, en pantalla en cada resultado y en voz una vez por
+/// apertura de la app.
+const String avisoLegal =
+    'Recordá que ALMA no reemplaza la consulta con un profesional de la salud.';

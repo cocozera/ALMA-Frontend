@@ -43,22 +43,29 @@ class _FueraDeServicioState extends State<FueraDeServicio> {
             children: [
               const Icon(Icons.cloud_off, size: 72, color: ColoresAlma.rojo),
               const SizedBox(height: 24),
+              // Region viva con el mensaje entero: TalkBack lo lee al aparecer.
               Semantics(
                 liveRegion: true,
                 header: true,
-                child: const Text(
-                  'ALMA está fuera de servicio',
-                  textAlign: TextAlign.center,
-                  style: EstilosAlma.tituloOnboarding,
+                label: textoFueraDeServicio,
+                excludeSemantics: true,
+                child: const Column(
+                  children: [
+                    Text(
+                      'ALMA está fuera de servicio',
+                      textAlign: TextAlign.center,
+                      style: EstilosAlma.tituloOnboarding,
+                    ),
+                    SizedBox(height: 16),
+                    Text(
+                      'No me pude conectar con el servicio: puede que no '
+                      'tengas internet o que el servicio esté caído. Sigo '
+                      'intentando y te aviso apenas vuelva.',
+                      textAlign: TextAlign.center,
+                      style: EstilosAlma.cuerpo,
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'No me pude conectar con el servicio: puede que no tengas '
-                'internet o que el servicio esté caído. Sigo intentando y te '
-                'aviso apenas vuelva.',
-                textAlign: TextAlign.center,
-                style: EstilosAlma.cuerpo,
               ),
               const SizedBox(height: 24),
               const Row(

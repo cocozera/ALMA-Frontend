@@ -46,6 +46,19 @@ class _PantallaLoginState extends State<PantallaLogin> {
     return null;
   }
 
+  @override
+  void initState() {
+    super.initState();
+    // Al abrirse dice que pantalla es; con TalkBack no, porque ya la lee el.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => anunciar(
+        context,
+        'Iniciar sesión. Completá tu email y tu contraseña. Tocá Escuchar el formulario para que te lea cada campo.',
+        automatico: true,
+      ),
+    );
+  }
+
   void _escucharFormulario() {
     final problema = _problema();
     anunciar(
