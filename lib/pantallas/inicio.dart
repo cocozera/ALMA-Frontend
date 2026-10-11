@@ -48,10 +48,10 @@ class _PantallaInicioState extends State<PantallaInicio> {
   /// Si la persona termina abriendo sesion, se la lleva a donde queria ir en
   /// primer lugar: haber tocado "Mi historial" y terminar de vuelta en Inicio
   /// obligaria a rehacer el camino entero.
-  Future<void> _conSesion(Widget destino) async {
+  Future<void> _conSesion(Widget destino, MotivoSinCuenta motivo) async {
     if (!Sesion.actual.hayCuenta) {
       setState(() => _dialogoAbierto = true);
-      final eleccion = await mostrarSinCuenta(context);
+      final eleccion = await mostrarSinCuenta(context, motivo: motivo);
       if (!mounted) return;
       setState(() => _dialogoAbierto = false);
       if (eleccion == null || eleccion == OpcionSinCuenta.volverAlInicio) {
@@ -139,7 +139,10 @@ class _PantallaInicioState extends State<PantallaInicio> {
                       forma: FormaBoton.columna,
                       alto: MedidasAlma.altoBotonInicio,
                       estiloTexto: EstilosAlma.botonMini,
-                      onPressed: () => _conSesion(const PantallaCuenta()),
+                      onPressed: () => _conSesion(
+                        const PantallaCuenta(),
+                        MotivoSinCuenta.cuenta,
+                      ),
                       semantica: 'Mi cuenta. Datos de la cuenta.',
                     ),
                   ),
@@ -152,7 +155,10 @@ class _PantallaInicioState extends State<PantallaInicio> {
                       forma: FormaBoton.columna,
                       alto: MedidasAlma.altoBotonInicio,
                       estiloTexto: EstilosAlma.botonMini,
-                      onPressed: () => _conSesion(const PantallaHistorial()),
+                      onPressed: () => _conSesion(
+                        const PantallaHistorial(),
+                        MotivoSinCuenta.historial,
+                      ),
                       semantica: 'Mi historial. Escaneos anteriores.',
                     ),
                   ),
