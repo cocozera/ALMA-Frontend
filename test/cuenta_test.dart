@@ -7,6 +7,7 @@ import 'package:alma_frontend/modelos/identificacion.dart';
 import 'package:alma_frontend/modelos/metricas.dart';
 import 'package:alma_frontend/modelos/reporte.dart';
 import 'package:alma_frontend/modelos/sesion.dart';
+import 'package:alma_frontend/pantallas/cuenta.dart';
 import 'package:alma_frontend/pantallas/inicio.dart';
 import 'package:alma_frontend/pantallas/metricas.dart';
 import 'package:alma_frontend/pantallas/reporte.dart';
@@ -283,6 +284,98 @@ void main() {
             })
           : _Respuesta(200, {'access_token': 'token-de-prueba'});
     }
+
+    void backendConRol(String rol) {
+      backend.responder = (peticion) => peticion.uri.path == '/usuario/perfil'
+          ? _Respuesta(200, {
+              'id': 1,
+              'email': 'ramiro@uade.edu.ar',
+              'nombre': 'Ramiro',
+              'apellido': 'Lanci',
+              'rol': rol,
+            })
+          : _Respuesta(200, {'access_token': 'token-de-prueba'});
+    }
+
+    testWidgets('un admin no escucha la voz automática, salvo que la prenda',
+        (tester) async {
+      final muda = VozMuda();
+      voz = muda;
+      backendConRol('admin');
+      await tester.runAsync(() => Sesion.actual.iniciar(
+            email: 'ramiro@uade.edu.ar',
+            password: 'secreta123',
+          ));
+      expect(Sesion.actual.vozAutomatica, isFalse);
+
+      await tester.pumpWidget(MaterialApp(home: Builder(builder: (contexto) {
+        return Column(children: [
+          TextButton(
+            onPressed: () => anunciar(contexto, 'automática', automatico: true),
+            child: const Text('auto'),
+          ),
+          TextButton(
+            onPressed: () => anunciar(contexto, 'pedida'),
+            child: const Text('escuchar'),
+          ),
+        ]);
+      })));
+      await tester.tap(find.text('auto'));
+      await tester.tap(find.text('escuchar'));
+      // Lo automatico se calla; lo que se pide con "Escuchar" suena igual.
+      expect(muda.dicho, ['pedida']);
+
+      await tester.runAsync(
+          () => Sesion.actual.cambiarVozAutomatica(prendida: true));
+      await tester.tap(find.text('auto'));
+      expect(muda.dicho.last, 'automática');
+      // Queda recordado para la próxima vez que abra la app.
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('alma_voz_automatica_admin'), isTrue);
+    });
+
+    testWidgets('el interruptor de voz solo aparece para un admin',
+        (tester) async {
+      // Alta, para que toda la pantalla de cuenta quede a la vista.
+      tester.view.physicalSize = const Size(800, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      voz = VozMuda();
+      backendConRol('usuario');
+      await tester.runAsync(() => Sesion.actual.iniciar(
+            email: 'ramiro@uade.edu.ar',
+            password: 'secreta123',
+          ));
+      expect(Sesion.actual.vozAutomatica, isTrue);
+      await tester.pumpWidget(const MaterialApp(home: PantallaCuenta()));
+      await tester.pumpAndSettle();
+      expect(find.text('Voz automática'), findsNothing);
+
+      await tester.runAsync(() => Sesion.actual.cerrar());
+      backendConRol('admin');
+      await tester.runAsync(() => Sesion.actual.iniciar(
+            email: 'ramiro@uade.edu.ar',
+            password: 'secreta123',
+          ));
+      await tester.pumpWidget(const MaterialApp(home: PantallaCuenta()));
+      await tester.pumpAndSettle();
+      expect(find.text('Voz automática'), findsOneWidget);
+
+      // Tocar el texto no cambia nada: solo responde el interruptor.
+      await tester.tap(find.text('Voz automática'));
+      await tester.pumpAndSettle();
+      expect(Sesion.actual.vozAutomatica, isFalse);
+
+      await tester.tap(find.byType(Switch));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(Sesion.actual.vozAutomatica, isTrue);
+
+      // Al cerrar sesión vuelve a hablar como para cualquier persona.
+      await tester.runAsync(() => Sesion.actual.cerrar());
+      expect(Sesion.actual.vozAutomatica, isTrue);
+    });
 
     testWidgets('con sesión, Mi cuenta y Mi historial entran sin cartel',
         (tester) async {

@@ -140,12 +140,17 @@ SalidaHablada voz = VozDelSistema();
 /// no: es exactamente lo que el boton promete.
 void anunciar(BuildContext contexto, String texto, {bool automatico = false}) {
   if (automatico &&
-      (MediaQuery.maybeAccessibleNavigationOf(contexto) ?? false)) {
+      (vozAutomaticaSilenciada ||
+          (MediaQuery.maybeAccessibleNavigationOf(contexto) ?? false))) {
     return;
   }
   _ultimaFrase = DateTime.now();
   voz.hablar(texto);
 }
+
+/// Calla lo que la app dice sola (no los botones "Escuchar"). Lo prende la
+/// sesion para las cuentas admin, que somos quienes la desarrollamos.
+bool vozAutomaticaSilenciada = false;
 
 /// Cuando empezo la ultima frase: lo que se dice justo al salir de una
 /// pantalla ("Cerraste la sesion") no se corta al volver atras.
