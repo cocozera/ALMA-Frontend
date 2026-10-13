@@ -9,7 +9,7 @@ import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/tarjeta.dart';
 
-/// Que periodo se mira: todo, o los ultimos dias.
+/// Periodo de las metricas.
 enum Periodo {
   todo('Todo', null),
   mes('30 días', 30),
@@ -20,7 +20,6 @@ enum Periodo {
   final String texto;
   final int? dias;
 
-  /// Primer dia incluido, o `null` para no filtrar.
   DateTime? get desde =>
       dias == null ? null : DateTime.now().subtract(Duration(days: dias! - 1));
 }
@@ -37,10 +36,7 @@ const Map<String, String> _nombreNivel = {
   'insuficiente': 'Insuficiente',
 };
 
-/// Tablero de que tan bien funciona el escaneo, con datos de uso real.
-///
-/// Solo se llega desde "Mi cuenta" con rol admin; igual, quien decide es el
-/// backend: a cualquier otro le responde 403.
+/// Pantalla de metricas.
 class PantallaMetricas extends StatefulWidget {
   const PantallaMetricas({super.key});
 
@@ -63,7 +59,7 @@ class _PantallaMetricasState extends State<PantallaMetricas> {
     EstadoServicio.actual?.addListener(_alVolverElServicio);
   }
 
-  /// Si la carga habia fallado por la caida, se reintenta sola al volver.
+  /// Si fallo por la caida, reintenta al volver el servicio.
   void _alVolverElServicio() {
     final estado = EstadoServicio.actual;
     if (estado != null && !estado.caido && _error != null && mounted) _cargar();
@@ -326,7 +322,6 @@ String _confianza(double? valor) =>
 String _dia(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
 
-/// Una tarjeta con titulo y filas.
 class _Seccion extends StatelessWidget {
   const _Seccion({required this.titulo, required this.hijos});
 
@@ -354,7 +349,7 @@ class _Seccion extends StatelessWidget {
   }
 }
 
-/// Etiqueta a la izquierda y valor a la derecha; se lee de una sola vez.
+/// Fila con etiqueta y valor.
 class _Fila extends StatelessWidget {
   const _Fila(this.etiqueta, this.valor, {this.color});
 
@@ -439,7 +434,7 @@ class _Barra extends StatelessWidget {
   }
 }
 
-/// Un escaneo reportado: cuando fue y que leyo la app.
+/// Escaneo reportado.
 class _FilaReporte extends StatelessWidget {
   const _FilaReporte(this.reporte);
 

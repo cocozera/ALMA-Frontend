@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../diseno/tema.dart';
 
-/// Opcion que se prende o apaga, con el mismo aspecto que los botones
-/// secundarios. Solo el interruptor responde al toque; TalkBack lee la fila
-/// entera como un interruptor, con su estado y la [explicacion].
+/// Fila con interruptor.
 class FilaInterruptor extends StatelessWidget {
   const FilaInterruptor({
     super.key,
@@ -19,10 +17,8 @@ class FilaInterruptor extends StatelessWidget {
   final IconData icono;
   final bool valor;
 
-  /// En `null` queda deshabilitado.
   final ValueChanged<bool>? alCambiar;
 
-  /// Lo que hace la opcion; no se muestra, se le dice a TalkBack.
   final String? explicacion;
 
   @override

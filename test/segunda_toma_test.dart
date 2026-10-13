@@ -3,8 +3,7 @@ import 'package:alma_frontend/pantallas/resultado.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Cubre la pantalla de resultado: el recorrido de varias tomas del mismo
-/// envase, y que los cuatro estados de lectura se encabecen como corresponde.
+/// Pantalla de resultado con varias tomas y sus estados.
 void main() {
   Campo campo(String? valor, {bool verificado = true}) =>
       Campo(valor: valor, confianza: 1, textoOcr: '', verificado: verificado);
@@ -27,8 +26,6 @@ void main() {
     );
   }
 
-  /// Abre el resultado. [alCerrar] recibe lo que la pantalla contesta al
-  /// cerrarse: es el dato con el que la captura decide si conserva las tomas.
   Future<void> abrir(
     WidgetTester tester,
     Identificacion id, {
@@ -104,7 +101,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(cerrado, isTrue);
-    // Cualquier cosa que no sea `true` hace que la captura empiece de cero.
     expect(respuesta, isNot(isTrue));
   });
 
@@ -119,7 +115,6 @@ void main() {
 
   testWidgets('los cuatro botones entran en una pantalla chica',
       (tester) async {
-    // Un equipo modesto y con el texto del sistema agrandado: el caso peor.
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -136,16 +131,11 @@ void main() {
     );
     await abrir(tester, id, puedeAgregarFoto: true);
 
-    // Un desborde de layout falla el test por si solo; esto fija que ademas
-    // las cuatro acciones sigan alcanzables.
     expect(find.text('Escuchar otra vez'), findsOneWidget);
     expect(find.text('Otra foto'), findsOneWidget);
     expect(find.text('Escanear'), findsOneWidget);
     expect(find.text('Reportar'), findsOneWidget);
 
-    // Los tres de la fila se reparten el ancho por igual y en un solo
-    // renglon. Sin esto no se detecta que uno quede aplastado: no desborda,
-    // pero el texto se parte letra por letra.
     double ancho(String t) => tester.getSize(find.ancestor(
           of: find.text(t),
           matching: find.byType(ElevatedButton),
@@ -192,7 +182,6 @@ void main() {
       await abrir(tester, id, puedeAgregarFoto: false);
 
       expect(find.text('Reconocido, sin confirmar'), findsOneWidget);
-      // La salvedad tiene que estar a la vista, no solo en la voz.
       expect(find.text('Sin confirmar en el registro oficial'), findsOneWidget);
     });
 
@@ -204,7 +193,6 @@ void main() {
       );
 
       expect(find.text('Lectura incompleta'), findsOneWidget);
-      // El campo que falta se dice, en vez de dejar el lugar vacio.
       expect(find.text('No se pudo leer'), findsOneWidget);
     });
 
@@ -222,7 +210,6 @@ void main() {
       await abrir(tester, id, puedeAgregarFoto: false);
 
       expect(find.text('No pude leer el envase'), findsOneWidget);
-      // Sin nada leido no hay resultado que reportar como erroneo.
       final reportar = tester.widget<ElevatedButton>(
         find.ancestor(
           of: find.text('Reportar'),
@@ -234,7 +221,6 @@ void main() {
 
     testWidgets('el titulo que manda el backend tiene prioridad',
         (tester) async {
-      // La redaccion la define el backend: si manda un titulo, se usa ese.
       final id = Identificacion(
         confiable: true,
         nivel: NivelLectura.completo,
@@ -253,9 +239,4 @@ void main() {
     });
   });
 
-  // Los dos casos de historial en memoria que habia aca se fueron con la
-  // conexion a la base: el historial lo guarda el backend al recibir el token,
-  // y la app ya no lleva una copia propia. Lo que los reemplaza esta en
-  // `cuenta_test.dart`: que el token viaje en /identificar es justamente lo
-  // que hace que el escaneo quede guardado.
 }

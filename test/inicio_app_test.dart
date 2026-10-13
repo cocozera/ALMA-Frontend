@@ -44,7 +44,6 @@ void main() {
 
     await tester.tap(find.text('Permitir y seguir'));
     await tester.pumpAndSettle();
-    // Al pasar al inicio tambien se corta: no sigue leyendo el aviso anterior.
     expect(muda.callado, greaterThan(alSegundoAviso));
   });
 
@@ -90,14 +89,12 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    // Volver atras sin decir nada corta lo que estaba sonando.
     olvidarUltimaFrase();
     final antes = muda.callado;
     navegador.currentState!.pop();
     await tester.pumpAndSettle();
     expect(muda.callado, antes + 1);
 
-    // Un aviso dicho justo al salir no se corta.
     navegador.currentState!.push(MaterialPageRoute<void>(
       builder: (contexto) => TextButton(
         onPressed: () {

@@ -4,7 +4,7 @@ import '../diseno/tema.dart';
 import '../servicios/voz.dart';
 import 'botones.dart';
 
-/// Una salida del dialogo: lo que se ve, lo que se lee y lo que devuelve.
+/// Opcion del dialogo.
 class OpcionDialogo<T> {
   const OpcionDialogo({
     required this.texto,
@@ -19,15 +19,10 @@ class OpcionDialogo<T> {
   final T valor;
   final EstiloBoton estilo;
 
-  /// Descripcion para el lector de pantalla; por defecto se lee [texto].
   final String? semantica;
 }
 
-/// Dialogo con una pregunta y una lista de salidas, sobre el velo azul.
-///
-/// Sigue la forma del dialogo de cuenta: se anuncia al abrirse y abajo tiene
-/// "Escuchar opciones", porque quien no ve la pantalla no tiene otro modo de
-/// enterarse de cuales son. Tocar fuera o volver atras devuelve `null`.
+/// Dialogo con una pregunta y sus opciones.
 Future<T?> mostrarOpciones<T>(
   BuildContext context, {
   required String titulo,
@@ -71,7 +66,6 @@ class _DialogoOpciones<T> extends StatefulWidget {
 }
 
 class _DialogoOpcionesState<T> extends State<_DialogoOpciones<T>> {
-  /// Titulo, cuerpo y las salidas en orden, como se escuchan.
   String get _enVoz {
     final opciones = widget.opciones.map((o) => o.texto).join(', ');
     return [
@@ -84,7 +78,6 @@ class _DialogoOpcionesState<T> extends State<_DialogoOpciones<T>> {
   @override
   void initState() {
     super.initState();
-    // Quien no ve la pantalla necesita enterarse de que se abrio un dialogo.
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => anunciar(context, _enVoz, automatico: true),
     );

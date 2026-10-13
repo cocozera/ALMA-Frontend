@@ -38,7 +38,6 @@ void main() {
     await tester.tap(find.text('Mi cuenta'));
     await tester.pumpAndSettle();
 
-    // Nombra lo que se toco: la cuenta, no el historial.
     expect(find.text('Tu cuenta necesita una sesión'), findsOneWidget);
     expect(find.text('El historial necesita una cuenta'), findsNothing);
     expect(find.text('Crear una cuenta'), findsOneWidget);
@@ -63,8 +62,6 @@ void main() {
 
     await tester.tap(find.text('Mi cuenta'));
     await tester.pumpAndSettle();
-    // El logo esta hecho para el fondo claro: sobre el velo azul queda como
-    // una mancha y la palabra ALMA es ilegible.
     expect(encabezado().visible, isFalse);
 
     await tester.tap(find.text('Volver al inicio'));
@@ -81,7 +78,6 @@ void main() {
     await tester.tap(find.text('Ya tengo cuenta'));
     await tester.pumpAndSettle();
 
-    // Sin esto la pantalla de login queda construida pero inalcanzable.
     expect(find.text('Iniciar sesión'), findsOneWidget);
     expect(find.text('Entrar'), findsOneWidget);
   });
@@ -96,9 +92,6 @@ void main() {
     expect(find.text('El historial necesita una cuenta'), findsOneWidget);
   });
 
-  // El rediseno trae medidas fijas sacadas del prototipo (360x760). En un
-  // equipo mas bajo, o con la letra del sistema agrandada, esas medidas
-  // desbordan y cortan texto. Paso una vez con Inicio y con el onboarding.
   group('las pantallas entran en un equipo chico', () {
     Future<void> abrir(WidgetTester tester, Widget pantalla) async {
       tester.view.physicalSize = const Size(320, 568);
@@ -109,7 +102,6 @@ void main() {
     }
 
     testWidgets('el onboarding', (tester) async {
-      // Un desborde de layout hace fallar la prueba por si solo.
       await abrir(tester, const PantallaOnboarding());
       expect(find.text('Entendí, seguir'), findsOneWidget);
 
@@ -142,7 +134,6 @@ void main() {
     await tester.tap(find.text('Volver al inicio'));
     await tester.pumpAndSettle();
 
-    // La accion principal sigue disponible: la cuenta nunca es una barrera.
     expect(find.text('Tu cuenta necesita una sesión'), findsNothing);
     expect(find.text('Escanear\nmedicamento'), findsOneWidget);
   });

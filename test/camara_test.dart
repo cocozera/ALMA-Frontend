@@ -51,10 +51,8 @@ void main() {
     final nodo = visor.evaluate().single;
     expect(nodo.label, contains('enfocar'));
     expect(nodo.label, contains('acercar o alejar'));
-    // La foto se saca solo con el botón: el visor no se presenta como tal.
     expect(nodo.label, isNot(startsWith('Sacar la foto')));
     expect(find.semantics.byLabel(RegExp('^Sacar la foto')), findsOne);
-    // Sin cámara (como en las pruebas) la linterna no se ofrece.
     expect(find.semantics.byLabel(RegExp('^Linterna')), findsNothing);
     manejador.dispose();
   });

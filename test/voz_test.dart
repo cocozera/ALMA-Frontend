@@ -6,9 +6,7 @@ import 'package:alma_frontend/servicios/voz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Cubre la regla de convivencia entre la voz propia de ALMA y el lector de
-/// pantalla: lo que la app decide decir sola se calla si hay lector, y lo que
-/// la persona pide con "Escuchar" se dice siempre.
+/// Voz de la app junto con el lector de pantalla.
 void main() {
   late VozMuda dicha;
 
@@ -33,8 +31,7 @@ void main() {
     advertencias: const [],
   );
 
-  /// Abre el resultado con o sin lector de pantalla activo. El `MediaQuery` va
-  /// adentro del `MaterialApp` porque el de afuera lo pisa el de la app.
+  /// Abre el resultado con o sin lector de pantalla activo.
   Future<void> abrirResultado(
     WidgetTester tester, {
     required bool conLector,

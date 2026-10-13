@@ -2,11 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../diseno/tema.dart';
 
-/// Campo de formulario del rediseno: etiqueta arriba y caja blanca redondeada.
-///
-/// El borde sigue la convencion del prototipo: azul cuando el campo tiene algo
-/// escrito o esta enfocado, celeste cuando esta vacio. Asi se ve de un vistazo
-/// que falta completar.
+/// Campo de formulario con etiqueta.
 class CampoAlma extends StatefulWidget {
   const CampoAlma({
     super.key,
@@ -18,20 +14,16 @@ class CampoAlma extends StatefulWidget {
     this.onEnviar,
   });
 
-  /// Texto que encabeza el campo, por ejemplo "Nombre".
   final String etiqueta;
 
   final TextEditingController controlador;
 
-  /// Texto de ejemplo dentro de la caja cuando esta vacia.
   final String? pista;
 
-  /// Oculta lo escrito (contrasena) y agrega el ojo para revelarlo.
   final bool oculto;
 
   final TextInputType tipo;
 
-  /// Accion del teclado al confirmar.
   final VoidCallback? onEnviar;
 
   @override
@@ -59,7 +51,6 @@ class _CampoAlmaState extends State<CampoAlma> {
 
   void _alCambiarFoco() => setState(() {});
 
-  // El borde depende de si hay texto, asi que hay que redibujar al escribir.
   void _alEscribir() => setState(() {});
 
   @override

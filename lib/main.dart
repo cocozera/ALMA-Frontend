@@ -11,8 +11,6 @@ import 'widgets/fuera_de_servicio.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Recupera la sesion solo si se pidio recordarla; si no, arranca anonima.
-  // No frena el arranque ante un fallo: escanear funciona igual sin cuenta.
   await Sesion.actual.restaurar();
   final estado = EstadoServicio(comprobar: () async {
     await Sesion.actual.api.salud();
@@ -26,16 +24,13 @@ Future<void> main() async {
   estado.verificar();
 }
 
-/// Uno solo para toda la app: tambien escucha cuando pasa a segundo plano.
 final CortarVozAlNavegar _cortarVoz = CortarVozAlNavegar();
 
 class AlmaApp extends StatelessWidget {
   const AlmaApp({super.key, this.estado, this.mostrarAvisos = true});
 
-  /// La primera vez se arranca por los avisos; despues, directo al inicio.
   final bool mostrarAvisos;
 
-  /// Si el servicio responde; en `null` (pruebas) no se muestra el aviso.
   final EstadoServicio? estado;
 
   @override
@@ -43,11 +38,8 @@ class AlmaApp extends StatelessWidget {
     return MaterialApp(
       title: 'ALMA',
       theme: temaAlma(),
-      // Los avisos de alcance y de camara, solo la primera vez.
       home: mostrarAvisos ? const PantallaOnboarding() : const PantallaInicio(),
       navigatorObservers: [_cortarVoz],
-      // Por encima de cualquier pantalla: al volver el servicio se saca y la
-      // persona sigue exactamente donde estaba.
       builder: (context, pantalla) {
         final actual = estado;
         if (actual == null) return pantalla!;
@@ -78,8 +70,6 @@ class _ConAvisoState extends State<_ConAviso> {
 
   void _cambio() {
     final caido = widget.estado.caido;
-    // Por el mismo canal que el resto de los avisos: con TalkBack lo lee el
-    // cartel, sin TalkBack la voz de la app. Asi no se enciman dos voces.
     if (_estabaCaido && !caido) avisar(context, textoServicioVuelto);
     _estabaCaido = caido;
     setState(() {});
@@ -95,7 +85,6 @@ class _ConAvisoState extends State<_ConAviso> {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        // Mientras esta caido, TalkBack no puede recorrer lo de abajo.
         ExcludeSemantics(excluding: widget.estado.caido, child: widget.pantalla),
         if (widget.estado.caido) const Positioned.fill(child: FueraDeServicio()),
       ],

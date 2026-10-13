@@ -2,11 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../diseno/tema.dart';
 
-/// Visor de camara del rediseno: caja oscura redondeada con marco de encuadre.
-///
-/// El marco son cuatro esquinas en L celestes y una linea de barrido a media
-/// altura. Es una ayuda para quien ve algo; quien no ve se guia por la voz y
-/// por la vibracion, no por esto.
+/// Visor de camara con el marco de encuadre.
 class MarcoEscaneo extends StatelessWidget {
   const MarcoEscaneo({
     super.key,
@@ -47,15 +43,12 @@ class MarcoEscaneo extends StatelessWidget {
 class _PintorMarco extends CustomPainter {
   const _PintorMarco();
 
-  /// Separacion de las esquinas respecto del borde del visor.
   static const double _inset = 16;
 
-  /// Lado de cada esquina en L.
   static const double _lado = 30;
 
   static const double _grosor = 4;
 
-  /// Redondeo de la punta exterior de cada esquina.
   static const double _radio = 8;
 
   @override
@@ -66,7 +59,6 @@ class _PintorMarco extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
 
-    // Cada esquina se dibuja como un trazo en L con la punta redondeada.
     void esquina(double x, double y, double signoX, double signoY) {
       final ruta = Path()
         ..moveTo(x + signoX * _lado, y)

@@ -10,11 +10,6 @@ import '../widgets/botones.dart';
 import '../widgets/tarjeta.dart';
 import 'reporte.dart';
 
-/// Como se presenta cada estado de lectura.
-///
-/// El titulo lo escribe el backend (`titulo_estado`); lo que se decide aca es
-/// el color y el icono, que es lo que ninguna respuesta puede traer. La escala
-/// va de verde a rojo y usa solo colores del prototipo.
 ({Color color, IconData icono}) _presentacion(EstadoLectura estado) {
   return switch (estado) {
     EstadoLectura.reconocido => (
@@ -36,7 +31,7 @@ import 'reporte.dart';
   };
 }
 
-/// Resultado accesible: nunca presenta como cierto un campo no confiable.
+/// Pantalla de resultado, nunca da por cierto un campo dudoso.
 class PantallaResultado extends StatefulWidget {
   const PantallaResultado({
     super.key,
@@ -46,8 +41,6 @@ class PantallaResultado extends StatefulWidget {
 
   final Identificacion identificacion;
 
-  /// Falta algun dato y quedan tomas disponibles: se puede fotografiar otra
-  /// cara del envase y sumarla a lo ya leido. Devuelve `true` al cerrarse.
   final bool puedeAgregarFoto;
 
   @override
@@ -58,7 +51,6 @@ class _PantallaResultadoState extends State<PantallaResultado> {
   @override
   void initState() {
     super.initState();
-    // Anuncia el resumen apenas se muestra la pantalla.
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _escuchar(automatico: true),
     );
@@ -70,18 +62,13 @@ class _PantallaResultadoState extends State<PantallaResultado> {
         automatico: automatico,
       );
 
-  /// Si ya se reporto este resultado, para mostrar "Reportado" y poder
-  /// retirarlo sin salir de la pantalla.
   CampoReporte? _reporte;
   bool _reportando = false;
 
-  /// Reporta desde aca mismo, con la caja en la mano: si hubiera que ir a
-  /// buscar el escaneo al historial despues, muchos errores no se reportarian.
+  /// Reporta desde el resultado.
   Future<void> _reportar() async {
     final escaneoId = widget.identificacion.escaneoId;
     if (escaneoId == null) {
-      // Sin escaneo guardado no hay a que dirigir el reporte. Se explica en vez
-      // de deshabilitar el boton, que con lector de pantalla no dice por que.
       avisar(
         context,
         Sesion.actual.hayCuenta
@@ -148,8 +135,6 @@ class _PantallaResultadoState extends State<PantallaResultado> {
                   horizontal: MedidasAlma.margen,
                 ),
                 children: [
-                  // Sin nada leido las tres tarjetas vacias solo hacen ruido:
-                  // se explica en una sola, con el texto que arma el backend.
                   if (!id.hayDatos)
                     TarjetaAlma(
                       radio: MedidasAlma.radioTarjetaTexto,
@@ -178,12 +163,10 @@ class _PantallaResultadoState extends State<PantallaResultado> {
                       estiloValor: EstilosAlma.valorGrande,
                     ),
                   ],
-                  // La salvedad de un dato que si se mostro: no pide otra foto.
                   for (final advertencia in id.advertencias) ...[
                     const SizedBox(height: MedidasAlma.separacion),
                     FranjaInfo(texto: advertencia, icono: Icons.info_outline),
                   ],
-                  // Las alertas si piden otra foto, por eso van con la camara.
                   if (id.hayDatos)
                     for (final alerta in id.alertas) ...[
                       const SizedBox(height: MedidasAlma.separacion),
@@ -217,11 +200,6 @@ class _PantallaResultadoState extends State<PantallaResultado> {
                   const SizedBox(height: MedidasAlma.separacion),
                   Row(
                     children: [
-                      // Sumar una foto conserva lo ya leido y es la accion
-                      // recomendada cuando falto un dato. Entra en la misma
-                      // fila, en vez de como boton aparte, para no empujar el
-                      // resto de la pantalla cada vez que la lectura sale
-                      // incompleta.
                       if (widget.puedeAgregarFoto) ...[
                         Expanded(
                           flex: 10,
@@ -272,7 +250,6 @@ class _PantallaResultadoState extends State<PantallaResultado> {
                               : FormaBoton.filaCentrada,
                           alto: MedidasAlma.altoBotonMedio,
                           estiloTexto: EstilosAlma.botonMini,
-                          // Sin datos leidos no hay resultado que reportar.
                           onPressed:
                               id.hayDatos && !_reportando ? _reportar : null,
                           semantica: _reporte == null
@@ -292,7 +269,6 @@ class _PantallaResultadoState extends State<PantallaResultado> {
   }
 }
 
-/// Tarjeta de un dato leido. Si no tiene valor lo dice, en vez de inventarlo.
 class _TarjetaCampo extends StatelessWidget {
   const _TarjetaCampo({
     required this.etiqueta,
@@ -308,7 +284,6 @@ class _TarjetaCampo extends StatelessWidget {
   Widget build(BuildContext context) {
     final valor = campo?.valor;
     final leido = valor != null;
-    // Leido pero ausente del registro oficial: se informa con la salvedad.
     final sinConfirmar = leido && !(campo?.verificado ?? true);
     final descripcion = leido
         ? '$etiqueta: $valor${sinConfirmar ? ', sin confirmar en el registro '
@@ -347,7 +322,7 @@ class _TarjetaCampo extends StatelessWidget {
   }
 }
 
-/// Panel de diagnostico (solo con [mostrarDiagnostico]): texto crudo del OCR y su confianza.
+/// Texto crudo del OCR, solo para diagnostico.
 class _DebugOcr extends StatelessWidget {
   const _DebugOcr({required this.id});
 

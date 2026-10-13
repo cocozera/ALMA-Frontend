@@ -10,9 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Reglas de accesibilidad de Flutter sobre las pantallas principales: que se
-/// pueda tocar sin ver (48 x 48), que TalkBack tenga que leer en cada boton y
-/// que el texto tenga contraste suficiente.
+/// Reglas de accesibilidad de Flutter sobre las pantallas principales.
 Future<void> cumpleGuias(WidgetTester tester) async {
   final manejador = tester.ensureSemantics();
   await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

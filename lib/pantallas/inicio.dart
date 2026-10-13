@@ -12,7 +12,7 @@ import 'login.dart';
 import 'onboarding.dart';
 import 'sin_cuenta.dart';
 
-/// Pantalla principal: una sola accion enorme, el unico gesto imprescindible.
+/// Pantalla principal.
 class PantallaInicio extends StatefulWidget {
   const PantallaInicio({super.key});
 
@@ -21,18 +21,11 @@ class PantallaInicio extends StatefulWidget {
 }
 
 class _PantallaInicioState extends State<PantallaInicio> {
-  /// El dialogo de cuenta esta abierto encima.
-  ///
-  /// Mientras dura, el logo se oculta: esta pensado para el fondo claro y bajo
-  /// el velo azul queda como una mancha, con la palabra ALMA directamente
-  /// ilegible. El prototipo hace lo mismo, ahi el fondo del dialogo no dibuja
-  /// el encabezado.
   bool _dialogoAbierto = false;
 
   @override
   void initState() {
     super.initState();
-    // Si el CI publico una version nueva, se ofrece al abrir la app.
     WidgetsBinding.instance
         .addPostFrameCallback((_) => ofrecerActualizacion(context));
   }
@@ -43,11 +36,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
     );
   }
 
-  /// Abre una pantalla que necesita sesion, o explica antes por que hace falta.
-  ///
-  /// Si la persona termina abriendo sesion, se la lleva a donde queria ir en
-  /// primer lugar: haber tocado "Mi historial" y terminar de vuelta en Inicio
-  /// obligaria a rehacer el camino entero.
+  /// Abre una pantalla que necesita sesion o explica por que hace falta.
   Future<void> _conSesion(Widget destino, MotivoSinCuenta motivo) async {
     if (!Sesion.actual.hayCuenta) {
       setState(() => _dialogoAbierto = true);
@@ -86,8 +75,6 @@ class _PantallaInicioState extends State<PantallaInicio> {
           ),
           child: Column(
             children: [
-              // Se oculta con el dialogo abierto, pero conservando el lugar:
-              // asi la tarjeta de escanear no salta al cerrarlo.
               Visibility(
                 visible: !_dialogoAbierto,
                 maintainSize: true,
@@ -118,9 +105,6 @@ class _PantallaInicioState extends State<PantallaInicio> {
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: _escanear,
-                    // El scroll no es para navegar sino para no cortar la
-                    // tarjeta en pantallas bajas o con la letra agrandada:
-                    // mientras entre, queda centrada como en el prototipo.
                     child: Center(
                       child: SingleChildScrollView(
                         child: _AccionEscanear(onTap: _escanear),
@@ -188,7 +172,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
   }
 }
 
-/// Tarjeta azul con la unica accion imprescindible de la app.
+/// Tarjeta para escanear.
 class _AccionEscanear extends StatelessWidget {
   const _AccionEscanear({required this.onTap});
 
@@ -197,7 +181,7 @@ class _AccionEscanear extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radio = BorderRadius.circular(MedidasAlma.radioAccionInicio);
-    // La sombra va en un contenedor externo: dentro del Material queda tapada.
+    // La sombra va afuera porque el Material la tapa.
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radio,

@@ -1,8 +1,7 @@
 import 'package:alma_frontend/servicios/voz.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Los mismos casos que `TestDosisHablada` del backend: la app y el backend
-/// tienen que decir una dosis de la misma manera.
+/// Mismos casos que en el backend.
 void main() {
   test('expande la unidad', () {
     expect(dosisHablada('500 mg'), '500 miligramos');
@@ -14,7 +13,6 @@ void main() {
   });
 
   test('nunca altera el numero', () {
-    // La verbalizacion solo puede tocar la unidad.
     for (final dosis in ['500 mg', '0,5 mg', '25.000 UI', '2 g/100 ml']) {
       final numero = dosis.split(' ').first;
       expect(dosisHablada(dosis), startsWith('$numero '), reason: dosis);

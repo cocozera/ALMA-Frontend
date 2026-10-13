@@ -12,14 +12,13 @@ import '../widgets/botones.dart';
 import '../widgets/dialogo_opciones.dart';
 import 'voz.dart';
 
-/// Donde el CI publica la ultima version: `version.json` junto al APK.
 const String urlVersionPublicada = String.fromEnvironment(
   'ALMA_ACTUALIZACIONES_URL',
   defaultValue:
       'https://storage.googleapis.com/alma-apk-9c17c3f7/version.json',
 );
 
-/// La version que publico el CI, de `version.json`.
+/// Version publicada por el CI.
 class VersionPublicada {
   const VersionPublicada({
     required this.build,
@@ -27,13 +26,10 @@ class VersionPublicada {
     required this.apk,
   });
 
-  /// Numero que crece con cada publicacion; es el que se compara.
   final int build;
 
-  /// Como se la nombra, por ejemplo "1.0.0 (12)".
   final String nombre;
 
-  /// URL del APK para descargar.
   final String apk;
 
   factory VersionPublicada.desdeJson(Map<String, dynamic> json) =>
@@ -44,10 +40,7 @@ class VersionPublicada {
       );
 }
 
-/// Devuelve la version publicada si es mas nueva que [instalado], o `null`.
-///
-/// Cualquier falla (sin internet, archivo roto) se toma como "no hay
-/// actualizacion": nunca puede trabar el uso normal de la app.
+/// Devuelve la version publicada si es mas nueva que la instalada.
 Future<VersionPublicada?> buscarActualizacion({
   required int instalado,
   http.Client? cliente,
@@ -69,12 +62,9 @@ Future<VersionPublicada?> buscarActualizacion({
   }
 }
 
-/// Se pregunta una sola vez por apertura de la app.
 bool _yaSeBusco = false;
 
-/// Al abrir la app: si hay una version nueva, pregunta si instalarla.
-///
-/// Solo en Android: el APK no aplica a la version web ni a las pruebas.
+/// Si hay version nueva pregunta si instalarla.
 Future<void> ofrecerActualizacion(BuildContext context) async {
   if (_yaSeBusco || kIsWeb || !Platform.isAndroid) return;
   _yaSeBusco = true;

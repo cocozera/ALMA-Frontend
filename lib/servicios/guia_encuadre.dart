@@ -11,13 +11,10 @@ class Indicacion {
     this.sacarFoto = false,
   });
 
-  /// Pulsos de vibracion: 1 al aparecer texto, 2 cuando el encuadre esta bien.
   final int vibrar;
 
-  /// Frase para la voz y para TalkBack, o `null` si no hay que decir nada.
   final String? decir;
 
-  /// El encuadre esta bien y quieto: sacar la foto sin esperar el boton.
   final bool sacarFoto;
 
   static const nada = Indicacion();
@@ -28,8 +25,7 @@ const String fraseLejos = 'Acercá un poco.';
 const String fraseCerca = 'Alejá un poco.';
 const String fraseBien = 'Bien. Saco la foto.';
 
-/// Decide el encuadre a partir de los recuadros de texto que encontro el
-/// reconocedor, en coordenadas de la imagen ya derecha.
+/// Decide el encuadre segun los recuadros de texto reconocidos.
 Encuadre evaluarEncuadre(List<(Rect, String)> bloques, Size imagen) {
   final conTexto = [
     for (final (recuadro, texto) in bloques)
@@ -44,7 +40,7 @@ Encuadre evaluarEncuadre(List<(Rect, String)> bloques, Size imagen) {
     union = union.expandToInclude(recuadro);
   }
   final fraccion = (union.width * union.height) / (imagen.width * imagen.height);
-  // Bordes que el texto toca: la caja se corta porque esta demasiado cerca.
+  // Si el texto toca los bordes la caja esta muy cerca.
   final margenX = imagen.width * 0.02, margenY = imagen.height * 0.02;
   final bordes = [
     union.left <= margenX,
@@ -59,20 +55,16 @@ Encuadre evaluarEncuadre(List<(Rect, String)> bloques, Size imagen) {
   return Encuadre.bien;
 }
 
-/// Lleva el hilo entre imagen e imagen: cuando vibrar, cuando hablar sin
-/// saturar y cuando el encuadre ya esta quieto como para sacar la foto.
+/// Decide entre imagen e imagen cuando vibrar, hablar o sacar la foto.
 class GuiaEncuadre {
   GuiaEncuadre({DateTime Function()? reloj}) : _reloj = reloj ?? DateTime.now;
 
   final DateTime Function() _reloj;
 
-  /// Imagenes seguidas bien encuadradas para sacar la foto (~1 s a 3 por s).
   static const int cuadrosQuietos = 3;
 
-  /// Silencio minimo entre dos indicaciones de voz.
   static const Duration entreFrases = Duration(seconds: 4);
 
-  /// Sin texto este tiempo desde que arranco, recien ahi se avisa.
   static const Duration esperaSinTexto = Duration(seconds: 3);
 
   late DateTime _inicio = _reloj();
@@ -82,7 +74,7 @@ class GuiaEncuadre {
   int _bienSeguidos = 0;
   bool _fotoPedida = false;
 
-  /// Vuelve a empezar, por ejemplo despues de sacar una foto.
+  /// Vuelve a empezar despues de una foto.
   void reiniciar() {
     _inicio = _reloj();
     _ultimaFrase = null;
@@ -91,7 +83,7 @@ class GuiaEncuadre {
     _fotoPedida = false;
   }
 
-  /// Algo mas esta hablando (zoom, linterna, enfoque): la guia no lo pisa.
+  /// Calla la guia para no pisar otro aviso.
   void callarPor(Duration tiempo) => _calladaHasta = _reloj().add(tiempo);
 
   Indicacion mirar(Encuadre encuadre) {

@@ -1,14 +1,8 @@
-/// Lo que devuelven los endpoints con sesion: perfil e historial.
-///
-/// Un escaneo del historial NO es una [Identificacion]: el backend no persiste
-/// la imagen ni el texto crudo del OCR (son datos de salud, Ley 25.326), asi
-/// que lo que vuelve es el resultado estructurado y nada mas.
 library;
 
 import 'identificacion.dart';
 import 'reporte.dart';
 
-/// Datos de la cuenta, de GET /usuario/perfil.
 class Perfil {
   const Perfil({
     required this.id,
@@ -23,13 +17,10 @@ class Perfil {
   final String nombre;
   final String apellido;
 
-  /// `usuario` o `admin`. Lo asigna el servidor; la app solo lo lee.
   final String rol;
 
-  /// Solo un admin ve el apartado de metricas.
   bool get esAdmin => rol == 'admin';
 
-  /// Nombre y apellido para mostrar, sin espacios de mas si falta alguno.
   String get nombreCompleto => [nombre, apellido]
       .where((parte) => parte.isNotEmpty)
       .join(' ');
@@ -45,7 +36,7 @@ class Perfil {
   }
 }
 
-/// El detalle por campo de un escaneo guardado: confianza y verificacion.
+/// Confianza y verificacion de cada campo de un escaneo guardado.
 class CampoEscaneo {
   const CampoEscaneo({
     required this.tipo,
@@ -54,13 +45,11 @@ class CampoEscaneo {
     required this.verificado,
   });
 
-  /// "marca", "droga" o "dosis".
   final String tipo;
 
   final String? valor;
   final double confianza;
 
-  /// `false` si el dato se leyo bien pero no figura en el registro oficial.
   final bool verificado;
 
   factory CampoEscaneo.desdeJson(Map<String, dynamic> json) {
@@ -68,13 +57,12 @@ class CampoEscaneo {
       tipo: json['tipo'] as String? ?? '',
       valor: json['valor'] as String?,
       confianza: (json['confianza'] as num?)?.toDouble() ?? 0,
-      // Marca y droga vienen siempre verificadas; solo la dosis puede no estarlo.
       verificado: json['verificado'] as bool? ?? true,
     );
   }
 }
 
-/// Una identificacion ya guardada, de GET /usuario/escaneos.
+/// Escaneo guardado en el historial.
 class Escaneo {
   const Escaneo({
     required this.id,
@@ -90,24 +78,20 @@ class Escaneo {
 
   final int id;
 
-  /// Cuando se hizo la identificacion. `null` si el backend no la informa.
   final DateTime? fecha;
 
   final NivelLectura nivel;
   final bool confiable;
 
-  /// Los tres datos, planos. Un campo que no se leyo viene en `null`.
   final String? marca;
   final String? droga;
   final String? dosis;
 
-  /// Detalle por campo. Puede venir vacio: la lista plana es la fuente.
   final List<CampoEscaneo> campos;
 
-  /// Que dato se reporto como incorrecto, o `null` si no se reporto.
   final CampoReporte? reporte;
 
-  /// El mismo escaneo con otro estado de reporte, tras reportarlo o retirarlo.
+  /// Copia del escaneo con el reporte cambiado.
   Escaneo conReporte(CampoReporte? nuevo) => Escaneo(
         id: id,
         fecha: fecha,
@@ -120,11 +104,8 @@ class Escaneo {
         reporte: nuevo,
       );
 
-  /// Hay al menos un dato comunicable.
   bool get hayDatos => marca != null || droga != null || dosis != null;
 
-  /// Si ese campo se pudo contrastar contra el registro oficial. Ante la duda
-  /// se contesta `true`: no hay que inventar una salvedad que el backend no dio.
   bool verificado(String tipo) {
     for (final campo in campos) {
       if (campo.tipo == tipo) return campo.verificado;
@@ -140,7 +121,6 @@ class Escaneo {
       id: json['id'] as int,
       fecha: DateTime.tryParse(json['fecha'] as String? ?? ''),
       nivel: NivelLectura.desde(json['nivel'] as String?),
-      // Ante un campo ausente se asume lo conservador: no confiable.
       confiable: json['confiable'] as bool? ?? false,
       marca: json['marca'] as String?,
       droga: json['droga'] as String?,
@@ -151,5 +131,3 @@ class Escaneo {
   }
 }
 
-// No hay modelo de "mis medicamentos": el backend eliminó esa tabla y sus
-// endpoints por no corresponder a ningún requerimiento del proyecto.
