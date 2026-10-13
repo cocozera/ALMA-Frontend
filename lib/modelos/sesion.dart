@@ -9,7 +9,8 @@ import 'cuenta.dart';
 /// El historial **no vive aca**: lo tiene el backend, atado a la cuenta, y
 /// cada pantalla lo pide cuando lo necesita. Lo unico que se
 /// guarda en el telefono es el token, y solo si se pidio expresamente recordar
-/// la sesion. Sin cuenta no se persiste absolutamente nada.
+/// la sesion, mas las preferencias del telefono (encuadre automatico). Sin
+/// cuenta no se persiste ningun dato de la persona.
 class Sesion {
   Sesion._();
 
@@ -27,16 +28,31 @@ class Sesion {
   // Si un admin prendio la voz automatica para probarla.
   static const String _claveVozAdmin = 'alma_voz_automatica_admin';
 
-  // La guia de encuadre prendida a mano (con TalkBack se prende sola).
+  // La guia de encuadre: prendida salvo que se haya apagado a mano.
   static const String _claveGuia = 'alma_guia_encuadre';
 
-  /// Guia de encuadre prendida a mano en este telefono.
-  bool guiaEncuadre = false;
+  // Ya se aviso en este telefono que la guia esta prendida y como se apaga.
+  // No es un dato de la persona: se guarda igual con o sin cuenta.
+  static const String _claveAvisoGuia = 'alma_aviso_guia_visto';
+
+  /// Guia de encuadre en este telefono. Arranca prendida para todos, con o sin
+  /// cuenta y con o sin TalkBack; se apaga con el boton "Auto" de la camara.
+  bool guiaEncuadre = true;
+
+  /// Falta avisar en este telefono que la guia esta prendida.
+  bool avisoGuiaPendiente = true;
 
   Future<void> cambiarGuiaEncuadre({required bool prendida}) async {
     guiaEncuadre = prendida;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_claveGuia, prendida);
+  }
+
+  /// El aviso de la guia se da una sola vez por telefono.
+  Future<void> marcarAvisoGuia() async {
+    avisoGuiaPendiente = false;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_claveAvisoGuia, true);
   }
 
   /// La voz automatica esta prendida. Para un admin arranca apagada; para el
@@ -75,9 +91,10 @@ class Sesion {
   Future<void> restaurar() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      guiaEncuadre = prefs.getBool(_claveGuia) ?? false;
+      guiaEncuadre = prefs.getBool(_claveGuia) ?? true;
+      avisoGuiaPendiente = !(prefs.getBool(_claveAvisoGuia) ?? false);
     } catch (_) {
-      guiaEncuadre = false;
+      guiaEncuadre = true;
     }
     final guardado = await _leerToken();
     if (guardado == null) return;

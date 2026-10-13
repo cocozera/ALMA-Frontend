@@ -37,11 +37,22 @@ bool _guiaCompletaDicha = false;
 void reiniciarGuiaCamara() => _guiaCompletaDicha = false;
 
 /// Lo que se dice al abrir la camara: la guia entera la primera vez de cada
-/// apertura de la app, despues solo que esta lista.
-String textoAperturaCamara({required bool primeraVez}) => primeraVez
-    ? 'Cámara lista. Apuntá al frente de la caja, a unos 20 centímetros, y '
-        'tocá el botón Sacar la foto, abajo de todo.'
-    : 'Cámara lista.';
+/// apertura de la app, despues solo que esta lista. Con el encuadre automatico
+/// la foto sale sola, asi que no se manda a buscar el boton.
+String textoAperturaCamara({required bool primeraVez, bool automatico = false}) {
+  if (!primeraVez) return 'Cámara lista.';
+  return automatico
+      ? 'Cámara lista. Apuntá al frente de la caja, a unos 20 centímetros. '
+          'Cuando esté bien encuadrada, la foto se saca sola.'
+      : 'Cámara lista. Apuntá al frente de la caja, a unos 20 centímetros, y '
+          'tocá el botón Sacar la foto, abajo de todo.';
+}
+
+/// Aviso unico para todos: el encuadre automatico viene prendido y se apaga
+/// con el boton "Auto".
+const String avisoEncuadreAutomatico = 'Tenés el encuadre automático: la foto '
+    'se saca sola cuando la caja está bien. Si querés desactivarlo, tocá el '
+    'botón Auto, arriba.';
 
 /// Como se dice el zoom: "Sin zoom" en el minimo, "Zoom de 1,5 veces" si no.
 String textoZoom(double nivel, {double minimo = 1}) => nivel <= minimo + 0.05
@@ -142,17 +153,15 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       _debeDesespejar = kIsWeb
           ? elegida.lensDirection != CameraLensDirection.back
           : elegida.lensDirection == CameraLensDirection.front;
-      // Con TalkBack se prende sola; sin TalkBack, si se eligio en Mi cuenta.
-      _guiaActiva = _guiaDisponible &&
-          (Sesion.actual.guiaEncuadre ||
-              WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
-                  .accessibleNavigation);
+      // Prendida por defecto para todos; se apaga con el boton "Auto".
+      _guiaActiva = _guiaDisponible && Sesion.actual.guiaEncuadre;
       final controlador = CameraController(
         elegida,
         ResolutionPreset.medium,
         enableAudio: false,
-        // El reconocedor de texto lee este formato directamente.
-        imageFormatGroup: _guiaActiva ? ImageFormatGroup.nv21 : null,
+        // El reconocedor de texto lee este formato directamente. Se pide
+        // aunque la guia este apagada, para poder prenderla sin reiniciar.
+        imageFormatGroup: _guiaDisponible ? ImageFormatGroup.nv21 : null,
       );
       await controlador.initialize();
       if (!mounted) {
@@ -163,8 +172,12 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       if (!mounted) return;
       setState(() => _camara = controlador);
       if (presentar) {
-        _decir(textoAperturaCamara(primeraVez: !_guiaCompletaDicha));
+        _decir(textoAperturaCamara(
+          primeraVez: !_guiaCompletaDicha,
+          automatico: _guiaActiva,
+        ));
         _guiaCompletaDicha = true;
+        _avisarEncuadreAutomatico();
       }
       if (_guiaActiva) await _arrancarGuia(controlador);
     } catch (e) {
@@ -190,6 +203,40 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     });
     _zoom = _zoomMin;
     _puntoFoco = null;
+  }
+
+  /// Cartel de la primera vez que se abre la camara en el telefono, con o sin
+  /// cuenta. No se dice con la voz de la app (la apertura ya dijo que la foto
+  /// sale sola); TalkBack lo lee igual, porque el cartel es region viva.
+  /// Las fotos que siguen no lo repiten.
+  void _avisarEncuadreAutomatico() {
+    final sesion = Sesion.actual;
+    if (!_guiaActiva || !sesion.avisoGuiaPendiente) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text(avisoEncuadreAutomatico),
+      duration: Duration(seconds: 7),
+    ));
+    sesion.marcarAvisoGuia();
+  }
+
+  /// Prende o apaga el encuadre automatico, y lo recuerda en el telefono.
+  Future<void> _alternarGuia() async {
+    final c = _camara;
+    if (c == null || _procesando) return;
+    final prender = !_guiaActiva;
+    await Sesion.actual.cambiarGuiaEncuadre(prendida: prender);
+    if (!mounted) return;
+    setState(() => _guiaActiva = prender);
+    if (prender) {
+      await _arrancarGuia(c);
+    } else {
+      await _frenarGuia(c);
+    }
+    _herramienta(prender
+        ? 'Encuadre automático prendido. La foto se saca sola.'
+        : 'Encuadre automático apagado. Sacá la foto con el botón.');
   }
 
   Future<void> _probar(Future<void> Function() accion) async {
@@ -482,6 +529,12 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
               ),
               ),
                   // Fuera del visor: con zoom no se toca sin querer.
+                  if (_guiaDisponible &&
+                      _camara != null &&
+                      _fotoCapturada == null) ...[
+                    _botonGuia(puedeCapturar),
+                    const SizedBox(width: 10),
+                  ],
                   if (!kIsWeb && _camara != null && _fotoCapturada == null)
                     _botonLinterna(puedeCapturar),
                 ],
@@ -739,6 +792,54 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
               _linterna ? Icons.flashlight_on : Icons.flashlight_off,
               color: _linterna ? ColoresAlma.blanco : ColoresAlma.azul,
               size: 28,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Encuadre automatico: "Auto" junto a la linterna, del mismo alto. Relleno
+  /// cuando esta prendido, como la linterna.
+  Widget _botonGuia(bool activo) {
+    final color = _guiaActiva ? ColoresAlma.blanco : ColoresAlma.azul;
+    return Semantics(
+      button: true,
+      toggled: _guiaActiva,
+      label: _guiaActiva
+          ? 'Encuadre automático prendido. La foto se saca sola. Tocá para '
+              'apagarlo.'
+          : 'Encuadre automático apagado. Tocá para que la foto se saque sola.',
+      excludeSemantics: true,
+      child: Material(
+        color: _guiaActiva ? ColoresAlma.azul : ColoresAlma.blanco,
+        shape: const StadiumBorder(
+          side: BorderSide(color: ColoresAlma.bordeBoton, width: 2),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: activo ? _alternarGuia : null,
+          child: SizedBox(
+            height: 56,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _guiaActiva
+                        ? Icons.center_focus_strong
+                        : Icons.center_focus_weak,
+                    color: color,
+                    size: 24,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Auto',
+                    style: EstilosAlma.botonMini.copyWith(color: color),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

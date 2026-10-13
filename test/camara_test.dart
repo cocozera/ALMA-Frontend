@@ -16,6 +16,14 @@ void main() {
     expect(textoAperturaCamara(primeraVez: false), 'Cámara lista.');
   });
 
+  test('con encuadre automático la apertura dice que la foto sale sola', () {
+    final texto = textoAperturaCamara(primeraVez: true, automatico: true);
+    expect(texto, contains('se saca sola'));
+    expect(texto, isNot(contains('Sacar la foto')));
+    expect(textoAperturaCamara(primeraVez: false, automatico: true),
+        'Cámara lista.');
+  });
+
   test('el zoom se dice en palabras', () {
     expect(textoZoom(1), 'Sin zoom');
     expect(textoZoom(1.5), 'Zoom de 1,5 veces');

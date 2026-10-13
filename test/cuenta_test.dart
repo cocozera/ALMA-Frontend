@@ -335,7 +335,7 @@ void main() {
       expect(prefs.getBool('alma_voz_automatica_admin'), isTrue);
     });
 
-    testWidgets('la guía de encuadre se ofrece a cualquier cuenta y se recuerda',
+    testWidgets('el encuadre automático viene prendido y no está en Mi cuenta',
         (tester) async {
       tester.view.physicalSize = const Size(800, 1800);
       tester.view.devicePixelRatio = 1;
@@ -348,21 +348,9 @@ void main() {
           ));
       await tester.pumpWidget(const MaterialApp(home: PantallaCuenta()));
       await tester.pumpAndSettle();
-      expect(find.text('Guía de encuadre'), findsOneWidget);
-      expect(Sesion.actual.guiaEncuadre, isFalse);
-
-      await tester.tap(find.descendant(
-        of: find.widgetWithText(FilaInterruptor, 'Guía de encuadre'),
-        matching: find.byType(Switch),
-      ));
-      await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)));
-      await tester.pumpAndSettle();
       expect(Sesion.actual.guiaEncuadre, isTrue);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getBool('alma_guia_encuadre'), isTrue);
-      await tester.runAsync(
-          () => Sesion.actual.cambiarGuiaEncuadre(prendida: false));
+      // Se apaga desde la cámara: acá sería redundante.
+      expect(find.text('Encuadre automático'), findsNothing);
     });
 
     testWidgets('el interruptor de voz solo aparece para un admin',

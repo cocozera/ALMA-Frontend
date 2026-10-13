@@ -25,16 +25,6 @@ class _PantallaCuentaState extends State<PantallaCuenta> {
   final Sesion _sesion = Sesion.actual;
   bool _ocupado = false;
 
-  Future<void> _cambiarGuia(bool prendida) async {
-    await _sesion.cambiarGuiaEncuadre(prendida: prendida);
-    if (!mounted) return;
-    setState(() {});
-    avisar(
-      context,
-      prendida ? 'Guía de encuadre prendida.' : 'Guía de encuadre apagada.',
-    );
-  }
-
   Future<void> _cambiarVoz(bool prendida) async {
     await _sesion.cambiarVozAutomatica(prendida: prendida);
     if (!mounted) return;
@@ -148,17 +138,6 @@ class _PantallaCuentaState extends State<PantallaCuenta> {
                     etiqueta: 'Email',
                     valor: perfil?.email ?? '',
                     estiloValor: EstilosAlma.valorEmail,
-                  ),
-                  const SizedBox(height: MedidasAlma.separacion),
-                  // Para cualquier persona: con TalkBack ya se prende sola.
-                  FilaInterruptor(
-                    texto: 'Guía de encuadre',
-                    icono: Icons.center_focus_strong_outlined,
-                    valor: _sesion.guiaEncuadre,
-                    alCambiar: _ocupado ? null : _cambiarGuia,
-                    explicacion: 'Mientras apuntás la cámara, vibra y te dice si '
-                        'acercar o alejar la caja, y saca la foto sola cuando '
-                        'está bien. Con TalkBack se prende sola.',
                   ),
                 ],
               ),
