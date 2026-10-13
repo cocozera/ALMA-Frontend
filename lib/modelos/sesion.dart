@@ -1,6 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../servicios/api.dart';
+import '../servicios/voz.dart';
 import 'cuenta.dart';
 
 /// La sesion de la persona que usa la app.
@@ -23,6 +24,29 @@ class Sesion {
   // Clave del token recordado. Es lo unico que la app deja en el dispositivo.
   static const String _claveToken = 'alma_token';
 
+  // Si un admin prendio la voz automatica para probarla.
+  static const String _claveVozAdmin = 'alma_voz_automatica_admin';
+
+  /// La voz automatica esta prendida. Para un admin arranca apagada; para el
+  /// resto de las cuentas, y sin cuenta, siempre esta prendida.
+  bool get vozAutomatica => !vozAutomaticaSilenciada;
+
+  /// Prende o apaga la voz automatica de un admin, y lo recuerda.
+  Future<void> cambiarVozAutomatica({required bool prendida}) async {
+    vozAutomaticaSilenciada = !prendida;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_claveVozAdmin, prendida);
+  }
+
+  Future<void> _aplicarVoz() async {
+    if (!(_perfil?.esAdmin ?? false)) {
+      vozAutomaticaSilenciada = false;
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    vozAutomaticaSilenciada = !(prefs.getBool(_claveVozAdmin) ?? false);
+  }
+
   bool get hayCuenta => _perfil != null;
 
   /// Datos de la cuenta, o `null` si se esta usando la app de forma anonima.
@@ -42,6 +66,7 @@ class Sesion {
     api.token = guardado;
     try {
       _perfil = await api.perfil();
+      await _aplicarVoz();
     } on ErrorApi {
       // Vencido, revocado o backend sin persistencia: se arranca sin sesion.
       api.token = null;
@@ -83,6 +108,7 @@ class Sesion {
   Future<void> cerrar() async {
     _perfil = null;
     api.token = null;
+    vozAutomaticaSilenciada = false;
     await _olvidarToken();
   }
 
@@ -110,6 +136,7 @@ class Sesion {
   Future<void> _abrir(String token, {required bool recordar}) async {
     api.token = token;
     _perfil = await api.perfil();
+    await _aplicarVoz();
     if (recordar) {
       await _guardarToken(token);
     } else {

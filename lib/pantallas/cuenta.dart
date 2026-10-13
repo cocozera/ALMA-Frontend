@@ -5,6 +5,7 @@ import '../modelos/sesion.dart';
 import '../servicios/api.dart';
 import '../servicios/voz.dart';
 import '../widgets/botones.dart';
+import '../widgets/fila_interruptor.dart';
 import '../widgets/tarjeta.dart';
 import 'historial.dart';
 import 'metricas.dart';
@@ -23,6 +24,16 @@ class PantallaCuenta extends StatefulWidget {
 class _PantallaCuentaState extends State<PantallaCuenta> {
   final Sesion _sesion = Sesion.actual;
   bool _ocupado = false;
+
+  Future<void> _cambiarVoz(bool prendida) async {
+    await _sesion.cambiarVozAutomatica(prendida: prendida);
+    if (!mounted) return;
+    setState(() {});
+    avisar(
+      context,
+      prendida ? 'Voz automática prendida.' : 'Voz automática apagada.',
+    );
+  }
 
   Future<void> _cerrarSesion() async {
     await _sesion.cerrar();
@@ -170,6 +181,17 @@ class _PantallaCuentaState extends State<PantallaCuenta> {
                                 ),
                               ),
                       semantica: 'Métricas. Cómo está funcionando el escaneo.',
+                    ),
+                    // La voz automatica arranca apagada para quienes
+                    // desarrollamos la app; se prende aca para probarla.
+                    const SizedBox(height: MedidasAlma.separacion),
+                    FilaInterruptor(
+                      texto: 'Voz automática',
+                      icono: Icons.record_voice_over_outlined,
+                      valor: _sesion.vozAutomatica,
+                      alCambiar: _ocupado ? null : _cambiarVoz,
+                      explicacion: 'Para probar cómo suena la app. Los botones '
+                          'Escuchar hablan siempre.',
                     ),
                   ],
                   const SizedBox(height: MedidasAlma.separacion),
