@@ -102,3 +102,10 @@ jobs:
             "$BUILD" "$NOMBRE" "$BUILD" "$APK" "$GITHUB_SHA" > version.json
           gcloud storage cp version.json "gs://$BUCKET/version.json" --cache-control="no-cache"
           echo "Publicada la versión $NOMBRE ($BUILD): $APK"
+      - name: Borrar APK viejos (quedan los 2 últimos)
+        if: steps.cambios.outputs.publicar == 'true'
+        run: |
+          VIEJOS=$(gcloud storage ls "gs://$BUCKET/alma-*.apk" | sed -E 's/.*alma-([0-9]+)\.apk$/\1 &/' | sort -n | awk '{v[NR]=$2} END {for (i = 1; i <= NR - 2; i++) print v[i]}')
+          if [ -z "$VIEJOS" ]; then echo "No hay APK viejos para borrar."; exit 0; fi
+          echo "$VIEJOS" | xargs gcloud storage rm --quiet
+          echo "Borrados:"; echo "$VIEJOS"
