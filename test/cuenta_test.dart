@@ -14,6 +14,7 @@ import 'package:alma_frontend/pantallas/reporte.dart';
 import 'package:alma_frontend/pantallas/resultado.dart';
 import 'package:alma_frontend/servicios/api.dart';
 import 'package:alma_frontend/servicios/voz.dart';
+import 'package:alma_frontend/widgets/fila_interruptor.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -334,6 +335,36 @@ void main() {
       expect(prefs.getBool('alma_voz_automatica_admin'), isTrue);
     });
 
+    testWidgets('la guía de encuadre se ofrece a cualquier cuenta y se recuerda',
+        (tester) async {
+      tester.view.physicalSize = const Size(800, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      voz = VozMuda();
+      backendConRol('usuario');
+      await tester.runAsync(() => Sesion.actual.iniciar(
+            email: 'ramiro@uade.edu.ar',
+            password: 'secreta123',
+          ));
+      await tester.pumpWidget(const MaterialApp(home: PantallaCuenta()));
+      await tester.pumpAndSettle();
+      expect(find.text('Guía de encuadre'), findsOneWidget);
+      expect(Sesion.actual.guiaEncuadre, isFalse);
+
+      await tester.tap(find.descendant(
+        of: find.widgetWithText(FilaInterruptor, 'Guía de encuadre'),
+        matching: find.byType(Switch),
+      ));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(Sesion.actual.guiaEncuadre, isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('alma_guia_encuadre'), isTrue);
+      await tester.runAsync(
+          () => Sesion.actual.cambiarGuiaEncuadre(prendida: false));
+    });
+
     testWidgets('el interruptor de voz solo aparece para un admin',
         (tester) async {
       // Alta, para que toda la pantalla de cuenta quede a la vista.
@@ -366,7 +397,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(Sesion.actual.vozAutomatica, isFalse);
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.descendant(
+        of: find.widgetWithText(FilaInterruptor, 'Voz automática'),
+        matching: find.byType(Switch),
+      ));
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pumpAndSettle();

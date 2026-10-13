@@ -1,9 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image/image.dart' as img;
 
 import '../diseno/tema.dart';
@@ -11,6 +13,7 @@ import '../modelos/identificacion.dart';
 import '../modelos/sesion.dart';
 import '../opciones.dart';
 import '../servicios/api.dart';
+import '../servicios/guia_encuadre.dart';
 import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/marco_escaneo.dart';
@@ -76,6 +79,17 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
   // El circulo de enfoque se ve un momento y se va.
   bool _mostrarCirculo = false;
 
+  // Guia de encuadre: reconocedor de texto en el telefono, sin red.
+  final GuiaEncuadre _guia = GuiaEncuadre();
+  TextRecognizer? _reconocedor;
+  bool _guiaActiva = false;
+  bool _analizando = false;
+  DateTime _ultimoAnalisis = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// El reconocedor de texto existe solo en Android.
+  bool get _guiaDisponible =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   /// Guia de encuadre de la toma que sigue, segun cuantas ya se enviaron.
   String get _guiaToma {
     switch (_tomas.length) {
@@ -98,13 +112,19 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
   /// quien usa TalkBack (la voz de la app se calla cuando hay lector).
   void _decir(String texto) {
     if (!mounted) return;
-    setState(() => _anuncio = texto);
+    // La region viva solo habla si el texto cambia: si se repite la misma
+    // indicacion, se le agrega un caracter invisible para que TalkBack la lea.
+    setState(() => _anuncio = texto == _anuncio ? '$texto\u200B' : texto);
     anunciar(context, texto, automatico: true);
   }
 
   /// Lo que hizo una herramienta (zoom, linterna): por voz y, para TalkBack,
   /// por la region viva del encabezado. Sin texto en pantalla.
-  void _herramienta(String texto) => _decir(texto);
+  void _herramienta(String texto) {
+    // Que la guia no pise lo que dice la herramienta.
+    _guia.callarPor(const Duration(seconds: 3));
+    _decir(texto);
+  }
 
   Future<void> _iniciarCamara({bool presentar = false}) async {
     try {
@@ -122,10 +142,17 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       _debeDesespejar = kIsWeb
           ? elegida.lensDirection != CameraLensDirection.back
           : elegida.lensDirection == CameraLensDirection.front;
+      // Con TalkBack se prende sola; sin TalkBack, si se eligio en Mi cuenta.
+      _guiaActiva = _guiaDisponible &&
+          (Sesion.actual.guiaEncuadre ||
+              WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+                  .accessibleNavigation);
       final controlador = CameraController(
         elegida,
         ResolutionPreset.medium,
         enableAudio: false,
+        // El reconocedor de texto lee este formato directamente.
+        imageFormatGroup: _guiaActiva ? ImageFormatGroup.nv21 : null,
       );
       await controlador.initialize();
       if (!mounted) {
@@ -139,6 +166,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
         _decir(textoAperturaCamara(primeraVez: !_guiaCompletaDicha));
         _guiaCompletaDicha = true;
       }
+      if (_guiaActiva) await _arrancarGuia(controlador);
     } catch (e) {
       setState(() => _error = 'No se pudo usar la cámara. Revisá que ALMA '
           'tenga permiso para usarla, en los ajustes del teléfono.'
@@ -229,10 +257,88 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     await _probar(() => c.setExposureMode(ExposureMode.locked));
   }
 
+  /// Empieza a mirar las imagenes de la camara para guiar el encuadre.
+  Future<void> _arrancarGuia(CameraController c) async {
+    _reconocedor ??= TextRecognizer();
+    _guia.reiniciar();
+    // La presentacion de la camara se escucha entera antes de la primera
+    // indicacion.
+    _guia.callarPor(const Duration(seconds: 4));
+    if (!c.value.isStreamingImages) {
+      await _probar(() => c.startImageStream(_analizar));
+    }
+  }
+
+  Future<void> _frenarGuia(CameraController c) async {
+    if (c.value.isStreamingImages) await _probar(c.stopImageStream);
+  }
+
+  /// Mira una imagen (como mucho una cada 300 ms) y hace lo que diga la guia.
+  Future<void> _analizar(CameraImage imagen) async {
+    final reconocedor = _reconocedor;
+    final c = _camara;
+    if (reconocedor == null || c == null || _analizando || _procesando) return;
+    final ahora = DateTime.now();
+    if (ahora.difference(_ultimoAnalisis) < const Duration(milliseconds: 300)) {
+      return;
+    }
+    if (imagen.format.group != ImageFormatGroup.nv21 || imagen.planes.isEmpty) {
+      return;
+    }
+    _analizando = true;
+    _ultimoAnalisis = ahora;
+    try {
+      final rotacion = InputImageRotationValue.fromRawValue(
+              c.description.sensorOrientation) ??
+          InputImageRotation.rotation0deg;
+      final plano = imagen.planes.first;
+      final entrada = InputImage.fromBytes(
+        bytes: plano.bytes,
+        metadata: InputImageMetadata(
+          size: Size(imagen.width.toDouble(), imagen.height.toDouble()),
+          rotation: rotacion,
+          format: InputImageFormat.nv21,
+          bytesPerRow: plano.bytesPerRow,
+        ),
+      );
+      final texto = await reconocedor.processImage(entrada);
+      // Los recuadros vienen en la imagen ya derecha: de costado se invierten.
+      final deCostado = rotacion == InputImageRotation.rotation90deg ||
+          rotacion == InputImageRotation.rotation270deg;
+      final tam = deCostado
+          ? Size(imagen.height.toDouble(), imagen.width.toDouble())
+          : Size(imagen.width.toDouble(), imagen.height.toDouble());
+      final encuadre = evaluarEncuadre(
+        [for (final b in texto.blocks) (b.boundingBox, b.text)],
+        tam,
+      );
+      if (!mounted || _procesando) return;
+      await _seguir(_guia.mirar(encuadre));
+    } catch (_) {
+      // Una imagen que no se pudo leer no frena nada: se mira la siguiente.
+    } finally {
+      _analizando = false;
+    }
+  }
+
+  Future<void> _seguir(Indicacion indicacion) async {
+    if (indicacion.vibrar >= 1) await HapticFeedback.vibrate();
+    if (indicacion.vibrar >= 2) {
+      await Future<void>.delayed(const Duration(milliseconds: 180));
+      await HapticFeedback.vibrate();
+    }
+    final frase = indicacion.decir;
+    if (frase != null) _decir(frase);
+    if (indicacion.sacarFoto && _camara != null && !_procesando) {
+      await _capturar();
+    }
+  }
+
   Future<void> _capturar() async {
     final camara = _camara;
     if (camara == null || _procesando) return;
     setState(() => _procesando = true);
+    await _frenarGuia(camara);
     await _fijarParaLaToma(camara);
     // Confirma por vibracion que la foto se tomo, sin depender de la vista.
     await HapticFeedback.mediumImpact();
@@ -305,6 +411,8 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       if (c != null) {
         await _probar(() => c.setFocusMode(FocusMode.auto));
         await _probar(() => c.setExposureMode(ExposureMode.auto));
+        // Si la foto fallo, la camara sigue: la guia vuelve a mirar.
+        if (_guiaActiva) await _arrancarGuia(c);
       }
       // Descongela: en el camino de error no se reinicio la camara.
       if (mounted) {
@@ -326,6 +434,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
   @override
   void dispose() {
     _camara?.dispose();
+    _reconocedor?.close();
     super.dispose();
   }
 

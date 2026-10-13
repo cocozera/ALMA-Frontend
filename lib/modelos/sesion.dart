@@ -27,6 +27,18 @@ class Sesion {
   // Si un admin prendio la voz automatica para probarla.
   static const String _claveVozAdmin = 'alma_voz_automatica_admin';
 
+  // La guia de encuadre prendida a mano (con TalkBack se prende sola).
+  static const String _claveGuia = 'alma_guia_encuadre';
+
+  /// Guia de encuadre prendida a mano en este telefono.
+  bool guiaEncuadre = false;
+
+  Future<void> cambiarGuiaEncuadre({required bool prendida}) async {
+    guiaEncuadre = prendida;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_claveGuia, prendida);
+  }
+
   /// La voz automatica esta prendida. Para un admin arranca apagada; para el
   /// resto de las cuentas, y sin cuenta, siempre esta prendida.
   bool get vozAutomatica => !vozAutomaticaSilenciada;
@@ -61,6 +73,12 @@ class Sesion {
   /// esperado: la sesion muere al cerrar la app. Un token que ya no sirve se
   /// descarta en silencio, sin molestar con un error al arrancar.
   Future<void> restaurar() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      guiaEncuadre = prefs.getBool(_claveGuia) ?? false;
+    } catch (_) {
+      guiaEncuadre = false;
+    }
     final guardado = await _leerToken();
     if (guardado == null) return;
     api.token = guardado;
