@@ -4,17 +4,14 @@ import '../diseno/tema.dart';
 import '../servicios/voz.dart';
 import 'botones.dart';
 
-/// Lo que se dice y se muestra mientras el servicio no responde.
 const String textoFueraDeServicio =
     'ALMA está fuera de servicio. No me pude conectar con el servicio: puede '
     'que no tengas internet o que el servicio esté caído. Sigo intentando y te '
     'aviso apenas vuelva.';
 
-/// Lo que se dice cuando el servicio vuelve.
 const String textoServicioVuelto = 'ALMA volvió a funcionar.';
 
-/// Capa que tapa la app mientras el servicio esta caido. No se navega a otra
-/// pantalla: al volver el servicio se saca y todo sigue donde estaba.
+/// Capa que tapa la app mientras el servicio esta caido.
 class FueraDeServicio extends StatefulWidget {
   const FueraDeServicio({super.key});
 
@@ -43,7 +40,6 @@ class _FueraDeServicioState extends State<FueraDeServicio> {
             children: [
               const Icon(Icons.cloud_off, size: 72, color: ColoresAlma.rojo),
               const SizedBox(height: 24),
-              // Region viva con el mensaje entero: TalkBack lo lee al aparecer.
               Semantics(
                 liveRegion: true,
                 header: true,

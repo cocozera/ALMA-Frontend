@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../diseno/tema.dart';
 
-/// Tarjeta blanca con borde celeste: la superficie de contenido del rediseno.
+/// Tarjeta blanca con borde celeste.
 class TarjetaAlma extends StatelessWidget {
   const TarjetaAlma({
     super.key,
@@ -34,10 +34,7 @@ class TarjetaAlma extends StatelessWidget {
   }
 }
 
-/// Tarjeta de un dato leido: etiqueta chica arriba y valor grande abajo.
-///
-/// El lector de pantalla lee "etiqueta, valor" de una sola vez, para que no
-/// queden como dos textos sueltos sin relacion.
+/// Tarjeta con etiqueta y valor.
 class TarjetaDato extends StatelessWidget {
   const TarjetaDato({
     super.key,
@@ -51,7 +48,6 @@ class TarjetaDato extends StatelessWidget {
   final String valor;
   final TextStyle estiloValor;
 
-  /// Reemplaza la lectura por defecto, para agregar salvedades.
   final String? semantica;
 
   @override
@@ -73,7 +69,7 @@ class TarjetaDato extends StatelessWidget {
   }
 }
 
-/// Franja informativa celeste: un dato de contexto que no pide accion.
+/// Franja celeste con un dato informativo.
 class FranjaInfo extends StatelessWidget {
   const FranjaInfo({
     super.key,
@@ -111,7 +107,7 @@ class FranjaInfo extends StatelessWidget {
   }
 }
 
-/// Encabezado de pantalla: boton cuadrado de volver y titulo al lado.
+/// Encabezado con boton de volver y titulo.
 class EncabezadoPantalla extends StatelessWidget {
   const EncabezadoPantalla({
     super.key,
@@ -124,12 +120,10 @@ class EncabezadoPantalla extends StatelessWidget {
 
   final String titulo;
 
-  /// En `null` no se dibuja el boton de volver.
   final VoidCallback? onVolver;
 
   final String? subtitulo;
 
-  /// Chevron para volver, cruz para cerrar un formulario.
   final IconData icono;
 
   final String semanticaVolver;

@@ -9,18 +9,11 @@ import '../widgets/campo_texto.dart';
 import '../widgets/tarjeta.dart';
 import 'crear_cuenta.dart';
 
-/// Lo que se dice al tocar "Olvidé mi contraseña".
-///
-/// El backend no tiene endpoint de recuperacion: la tabla de rutas de
-/// `API-FRONTEND.md` es la lista completa y no hay ninguna. El boton queda
-/// visible como en el prototipo, pero explica en voz que todavia no funciona,
-/// en vez de no responder (que es lo peor para quien no ve la pantalla).
 const String _sinRecuperacion =
     'Todavía no se puede recuperar la contraseña desde la aplicación. '
     'Por ahora, si no la recordás hay que crear otra cuenta.';
 
-/// Inicio de sesion contra /auth/login. Devuelve `true` si la sesion quedo
-/// abierta, para que la pantalla que la abrio se actualice.
+/// Pantalla de inicio de sesion.
 class PantallaLogin extends StatefulWidget {
   const PantallaLogin({super.key});
 
@@ -49,7 +42,6 @@ class _PantallaLoginState extends State<PantallaLogin> {
   @override
   void initState() {
     super.initState();
-    // Al abrirse dice que pantalla es; con TalkBack no, porque ya la lee el.
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => anunciar(
         context,
@@ -79,8 +71,6 @@ class _PantallaLoginState extends State<PantallaLogin> {
       await Sesion.actual.iniciar(
         email: _email.text.trim(),
         password: _contrasena.text,
-        // Ver la nota en crear_cuenta.dart: el rediseno saca la casilla y deja
-        // "Cerrar sesion", que supone que la sesion persiste.
         recordar: true,
       );
       if (!mounted) return;
@@ -88,8 +78,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
       Navigator.of(context).pop(true);
     } on ErrorApi catch (e) {
       if (!mounted) return;
-      // El backend contesta 401 con credenciales que no son: no es una sesion
-      // vencida sino un dato mal escrito, y conviene decirlo asi.
+      // Un 401 aca es un dato mal escrito, no una sesion vencida.
       avisar(
         context,
         e.sesionVencida ? 'El email o la contraseña no coinciden.' : e.mensaje,
@@ -203,7 +192,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
   }
 }
 
-/// Franja de "Olvidé mi contraseña": subrayada, como en el prototipo.
+/// Enlace de olvide mi contraseña.
 class _OlvideContrasena extends StatelessWidget {
   const _OlvideContrasena({required this.onTap});
 

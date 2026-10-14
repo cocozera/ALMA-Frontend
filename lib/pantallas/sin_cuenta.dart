@@ -7,7 +7,7 @@ import '../widgets/botones.dart';
 /// Lo que eligio la persona en el dialogo de cuenta.
 enum OpcionSinCuenta { iniciarSesion, crearCuenta, volverAlInicio }
 
-/// Que se toco sin sesion: el titulo nombra eso, no otra cosa.
+/// Que se toco sin sesion.
 enum MotivoSinCuenta {
   cuenta('Tu cuenta necesita una sesión'),
   historial('El historial necesita una cuenta');
@@ -19,17 +19,12 @@ enum MotivoSinCuenta {
 
 const String _cuerpo = 'Para escanear no hace falta cuenta.';
 
-/// Lo que se lee en voz: incluye las tres salidas, porque quien no ve la
-/// pantalla no puede descubrirlas de otro modo.
+/// Texto que se lee en voz alta.
 String _opciones(MotivoSinCuenta motivo) => '${motivo.titulo}. $_cuerpo '
     'Tres opciones: entrar si ya tenés cuenta, crear una, '
     'o volver al inicio.';
 
 /// Dialogo que explica para que sirve tener cuenta, sin obligar a crearla.
-///
-/// Aparece cuando se toca algo que necesita sesion (cuenta o historial). La
-/// funcion principal de ALMA no pasa por aca a proposito: identificar un
-/// medicamento funciona sin cuenta y el login no puede ser una barrera.
 Future<OpcionSinCuenta?> mostrarSinCuenta(
   BuildContext context, {
   MotivoSinCuenta motivo = MotivoSinCuenta.historial,
@@ -56,7 +51,6 @@ class _DialogoSinCuentaState extends State<_DialogoSinCuenta> {
   @override
   void initState() {
     super.initState();
-    // Quien no ve la pantalla necesita enterarse de que se abrio un dialogo.
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => anunciar(context, _opciones(widget.motivo), automatico: true),
     );
@@ -108,9 +102,6 @@ class _DialogoSinCuentaState extends State<_DialogoSinCuenta> {
                         const SizedBox(height: 14),
                         const Text(_cuerpo, style: EstilosAlma.cuerpoDialogo),
                         const SizedBox(height: 18),
-                        // Entrar quedo como accion principal: quien llega hasta
-                        // aca casi siempre ya tiene cuenta y viene por su
-                        // historial.
                         BotonAlma(
                           texto: 'Ya tengo cuenta',
                           icono: Icons.login,
@@ -165,8 +156,6 @@ class _DialogoSinCuentaState extends State<_DialogoSinCuenta> {
                 estilo: EstiloBoton.sobreVelo,
                 alto: 68,
                 estiloTexto: EstilosAlma.botonChico,
-                // Enumera las tres salidas: es el unico modo de descubrirlas
-                // sin ver la pantalla.
                 onPressed: () => anunciar(context, _opciones(widget.motivo)),
               ),
             ),

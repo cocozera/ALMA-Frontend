@@ -10,10 +10,7 @@ import '../widgets/tarjeta.dart';
 import 'historial.dart';
 import 'metricas.dart';
 
-/// "Mi cuenta": es opcional, pero es lo que hace que el historial se guarde.
-///
-/// Solo se abre con sesion iniciada. Sin cuenta, quien invita a crearla es el
-/// dialogo de Inicio, no esta pantalla.
+/// Pantalla de Mi cuenta.
 class PantallaCuenta extends StatefulWidget {
   const PantallaCuenta({super.key});
 
@@ -39,7 +36,6 @@ class _PantallaCuentaState extends State<PantallaCuenta> {
     await _sesion.cerrar();
     if (!mounted) return;
     avisar(context, 'Cerraste la sesión.');
-    // Sin sesion esta pantalla no tiene nada que mostrar.
     Navigator.of(context).pop();
   }
 
@@ -53,7 +49,6 @@ class _PantallaCuentaState extends State<PantallaCuenta> {
       avisar(context, 'Se eliminó tu cuenta y todos tus datos.');
       Navigator.of(context).pop();
     } on ErrorApi catch (e) {
-      // Si el token ya no servia, la cuenta local se cierra igual.
       final vencio = await _sesion.cerrarSiVencio(e);
       if (!mounted) return;
       avisar(context, vencio ? 'Tu sesión ya había vencido.' : e.mensaje);
@@ -63,7 +58,7 @@ class _PantallaCuentaState extends State<PantallaCuenta> {
     }
   }
 
-  /// Confirmacion propia: el backend borra sin volver a pedir la contrasena.
+  /// Pide confirmacion porque el backend borra sin preguntar.
   Future<bool?> _confirmarBaja() {
     return showDialog<bool>(
       context: context,
@@ -164,7 +159,6 @@ class _PantallaCuentaState extends State<PantallaCuenta> {
                             ),
                     semantica: 'Mi historial. Medicamentos escaneados.',
                   ),
-                  // Solo para admin; el backend igual rechaza a cualquier otro.
                   if (perfil?.esAdmin ?? false) ...[
                     const SizedBox(height: MedidasAlma.separacion),
                     BotonAlma(
@@ -182,8 +176,6 @@ class _PantallaCuentaState extends State<PantallaCuenta> {
                               ),
                       semantica: 'Métricas. Cómo está funcionando el escaneo.',
                     ),
-                    // La voz automatica arranca apagada para quienes
-                    // desarrollamos la app; se prende aca para probarla.
                     const SizedBox(height: MedidasAlma.separacion),
                     FilaInterruptor(
                       texto: 'Voz automática',

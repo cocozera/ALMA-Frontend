@@ -14,22 +14,16 @@ import 'package:alma_frontend/pantallas/reporte.dart';
 import 'package:alma_frontend/pantallas/resultado.dart';
 import 'package:alma_frontend/servicios/api.dart';
 import 'package:alma_frontend/servicios/voz.dart';
+import 'package:alma_frontend/widgets/fila_interruptor.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Contrato con los endpoints que tocan la base de datos. Los JSON son los
-/// ejemplos reales de `BD-FRONTEND.md`: si el backend cambia la forma, esto
-/// salta aca en vez de en el telefono.
-///
-/// En vez de simular el cliente HTTP se levanta un servidor de verdad en un
-/// puerto libre: asi tambien queda cubierto lo que la app manda (la cabecera
-/// con el token, el apellido en el registro), no solo lo que recibe.
+/// Endpoints que usan la base de datos.
 void main() {
-  // Hace falta para shared_preferences, que va por un canal de plataforma.
+  // Necesario para shared_preferences.
   TestWidgetsFlutterBinding.ensureInitialized();
-  // Ese mismo binding intercepta las consultas HTTP y contesta 400 a todas.
-  // Aca se necesita la pila de verdad: el backend falso es un servidor real.
+  // Ese binding responde 400 a todo HTTP.
   setUpAll(() => HttpOverrides.global = null);
 
   group('parseo de las respuestas', () {
@@ -58,7 +52,6 @@ void main() {
       expect(escaneo.dosis, isNull);
       expect(escaneo.hayDatos, isTrue);
       expect(escaneo.fecha?.year, 2026);
-      // La dosis no vino en `campos`: no hay motivo para inventar una salvedad.
       expect(escaneo.verificado('dosis'), isTrue);
     });
 
@@ -75,9 +68,7 @@ void main() {
       }''') as Map<String, dynamic>);
 
       expect(escaneo.verificado('dosis'), isFalse);
-      // El dato se comunica igual, con la salvedad pegada.
       final texto = textoDeEscaneo(escaneo);
-      // La unidad se dice entera: un lector leeria "mg" como dos letras.
       expect(texto, contains('650 miligramos'));
       expect(texto, contains('no se pudo confirmar'));
     });
@@ -115,7 +106,6 @@ void main() {
           as Map<String, dynamic>);
       expect(id.escaneoId, 6);
 
-      // Un backend anterior no manda el id: no hay nada que reportar.
       final vieja = Identificacion.desdeJson(jsonDecode('''
       {"confiable": true, "nivel": "completo", "mensaje": "",
        "alertas": [], "advertencias": []}''') as Map<String, dynamic>);
@@ -135,7 +125,6 @@ void main() {
           '{"estado": "ok", "persistencia": false}') as Map<String, dynamic>);
       expect(apagada.persistencia, isFalse);
 
-      // El backend anterior no informaba el campo, y siempre persistia.
       final vieja = Salud.desdeJson(jsonDecode(
           '{"estado": "ok", "clases_clasificador": 12, "umbral_default": 0.5}')
           as Map<String, dynamic>);
@@ -273,7 +262,7 @@ void main() {
       backend.cerrar();
     });
 
-    /// Contesta el token al login y el perfil a la consulta siguiente.
+    /// Responde token y despues perfil.
     void backendConCuenta() {
       backend.responder = (peticion) => peticion.uri.path == '/usuario/perfil'
           ? _Respuesta(200, {
@@ -322,21 +311,35 @@ void main() {
       })));
       await tester.tap(find.text('auto'));
       await tester.tap(find.text('escuchar'));
-      // Lo automatico se calla; lo que se pide con "Escuchar" suena igual.
       expect(muda.dicho, ['pedida']);
 
       await tester.runAsync(
           () => Sesion.actual.cambiarVozAutomatica(prendida: true));
       await tester.tap(find.text('auto'));
       expect(muda.dicho.last, 'automática');
-      // Queda recordado para la próxima vez que abra la app.
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool('alma_voz_automatica_admin'), isTrue);
     });
 
+    testWidgets('el encuadre automático viene prendido y no está en Mi cuenta',
+        (tester) async {
+      tester.view.physicalSize = const Size(800, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      voz = VozMuda();
+      backendConRol('usuario');
+      await tester.runAsync(() => Sesion.actual.iniciar(
+            email: 'ramiro@uade.edu.ar',
+            password: 'secreta123',
+          ));
+      await tester.pumpWidget(const MaterialApp(home: PantallaCuenta()));
+      await tester.pumpAndSettle();
+      expect(Sesion.actual.guiaEncuadre, isTrue);
+      expect(find.text('Encuadre automático'), findsNothing);
+    });
+
     testWidgets('el interruptor de voz solo aparece para un admin',
         (tester) async {
-      // Alta, para que toda la pantalla de cuenta quede a la vista.
       tester.view.physicalSize = const Size(800, 1800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -361,18 +364,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Voz automática'), findsOneWidget);
 
-      // Tocar el texto no cambia nada: solo responde el interruptor.
       await tester.tap(find.text('Voz automática'));
       await tester.pumpAndSettle();
       expect(Sesion.actual.vozAutomatica, isFalse);
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.descendant(
+        of: find.widgetWithText(FilaInterruptor, 'Voz automática'),
+        matching: find.byType(Switch),
+      ));
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pumpAndSettle();
       expect(Sesion.actual.vozAutomatica, isTrue);
 
-      // Al cerrar sesión vuelve a hablar como para cualquier persona.
       await tester.runAsync(() => Sesion.actual.cerrar());
       expect(Sesion.actual.vozAutomatica, isTrue);
     });
@@ -404,7 +408,6 @@ void main() {
 
       expect(Sesion.actual.hayCuenta, isTrue);
       expect(Sesion.actual.nombre, 'Ramiro Lanci');
-      // La sesion vive mientras la app este abierta, y nada mas.
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('alma_token'), isNull);
     });
@@ -420,7 +423,6 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('alma_token'), 'token-de-prueba');
 
-      // Como si se hubiera cerrado y vuelto a abrir la app.
       Sesion.actual.api = AlmaApi(baseUrl: backend.url);
       await Sesion.actual.restaurar();
 
@@ -478,8 +480,6 @@ void main() {
           const MaterialApp(home: PantallaResultado(identificacion: id)));
       await tester.pumpAndSettle();
 
-      // El backend eliminó /usuario/guardados: no hay donde guardar nada, ni
-      // con sesion iniciada. Este caso evita que el boton vuelva por descuido.
       expect(find.text('GUARDAR'), findsNothing);
       expect(find.text('GUARDADO'), findsNothing);
     });
@@ -522,7 +522,6 @@ void main() {
       await tester.tap(find.text('Reportar'));
       await tester.pumpAndSettle();
 
-      // No abre el dialogo: no habria a que escaneo dirigir el reporte.
       expect(find.text('¿Qué dato estuvo mal?'), findsNothing);
       expect(find.textContaining('hace falta una cuenta'), findsOneWidget);
     });
@@ -537,7 +536,6 @@ void main() {
       await tester.tap(find.text('Reportar'));
       await _esperarBackend(tester);
 
-      // No se pregunta que dato fallo: se reporta todo de una.
       expect(backend.ruta, '/usuario/escaneos/9/reporte');
       expect(backend.cuerpo, {'campo': 'todo'});
       expect(find.text('Reporte enviado'), findsOneWidget);
@@ -547,7 +545,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Reportado'), findsOneWidget);
 
-      // Al volver a tocarlo se puede retirar.
       await tester.tap(find.text('Reportado'));
       await tester.pumpAndSettle();
       expect(find.text('Ya reportaste este resultado'), findsOneWidget);
@@ -582,7 +579,6 @@ void main() {
       const base = '"id": 1, "email": "a@b.com", "nombre": "A", "apellido": "B"';
       expect(perfil('{$base, "rol": "admin"}').esAdmin, isTrue);
       expect(perfil('{$base, "rol": "usuario"}').esAdmin, isFalse);
-      // Un backend viejo sin el campo: nadie es admin.
       expect(perfil('{$base}').esAdmin, isFalse);
     });
 
@@ -698,8 +694,7 @@ void main() {
   });
 }
 
-/// Da tiempo real a la consulta en curso: en las pruebas de pantalla el reloj
-/// es simulado, y un servidor de verdad no contesta en tiempo simulado.
+/// Espera real para la consulta en curso.
 Future<void> _esperarBackend(WidgetTester tester) async {
   for (var i = 0; i < 5; i++) {
     await tester.runAsync(
@@ -709,18 +704,16 @@ Future<void> _esperarBackend(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Lo que el backend falso contesta a una consulta.
+/// Respuesta del backend falso.
 class _Respuesta {
   _Respuesta(this.codigo, this.cuerpo);
 
   final int codigo;
 
-  /// `null` para una respuesta sin cuerpo, como el 204 de los borrados.
   final Object? cuerpo;
 }
 
-/// Backend de mentira sobre un puerto libre: registra lo que le llega para
-/// poder afirmar sobre lo que la app manda, no solo sobre lo que recibe.
+/// Backend falso que registra lo que la app le manda.
 class _Backend {
   _Backend(this._servidor) {
     _servidor.listen(_atender);
@@ -728,20 +721,15 @@ class _Backend {
 
   final HttpServer _servidor;
 
-  /// Que contestar. Recibe la peticion para poder responder segun la ruta.
   _Respuesta Function(HttpRequest) responder = (_) => _Respuesta(200, {});
 
-  /// Cabecera Authorization de la ultima consulta, o `null` si no vino.
   String? autorizacion;
 
-  /// Cuerpo JSON de la ultima consulta, si lo tenia.
   Map<String, dynamic>? cuerpo;
 
-  /// Metodo y ruta de la ultima consulta.
   String? metodo;
   String? ruta;
 
-  /// Parametros de la URL de la ultima consulta (`desde=...`).
   String? consulta;
 
   String get url => 'http://${_servidor.address.host}:${_servidor.port}';
@@ -761,12 +749,9 @@ class _Backend {
     cuerpo = null;
     if (bytes.isNotEmpty) {
       try {
-        // El multipart de /identificar trae binario: se lee tolerante y el
-        // jsonDecode se encarga de descartarlo.
         final decodificado = jsonDecode(utf8.decode(bytes, allowMalformed: true));
         if (decodificado is Map<String, dynamic>) cuerpo = decodificado;
       } catch (_) {
-        // No era JSON, y para el caso de la foto no hace falta mirarlo.
       }
     }
     final respuesta = responder(peticion);

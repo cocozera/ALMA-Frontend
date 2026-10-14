@@ -2,24 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-/// Si el backend responde. Mientras esta caido, la app muestra la pantalla de
-/// fuera de servicio y reintenta sola; al volver, la saca y todo sigue donde
-/// estaba.
 class EstadoServicio extends ChangeNotifier with WidgetsBindingObserver {
   EstadoServicio({
     required this.comprobar,
     this.intervalo = const Duration(seconds: 5),
   });
 
-  /// `true` si el servicio contesta. Lo provee quien crea el estado (en la
-  /// app, una consulta a /salud).
   final Future<bool> Function() comprobar;
 
-  /// Cada cuanto se reintenta mientras esta caido.
   final Duration intervalo;
 
-  /// El de la app, creado en `main`. Las pantallas lo escuchan para
-  /// recargar lo que habia fallado cuando el servicio vuelve.
   static EstadoServicio? actual;
 
   bool _caido = false;
@@ -28,7 +20,7 @@ class EstadoServicio extends ChangeNotifier with WidgetsBindingObserver {
 
   bool get caido => _caido;
 
-  /// Escucha cuando la app vuelve al frente, para comprobar en ese momento.
+  /// Comprueba de nuevo cuando la app vuelve al frente.
   void observar() => WidgetsBinding.instance.addObserver(this);
 
   @override
@@ -36,11 +28,9 @@ class EstadoServicio extends ChangeNotifier with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) verificar();
   }
 
-  /// Una consulta no pudo conectarse: se confirma con /salud antes de dar el
-  /// servicio por caido (un escaneo lento no es una caida).
+  /// Antes de darlo por caido se confirma con salud.
   void reportarFalla() => verificar();
 
-  /// Consulta /salud y actualiza el estado.
   Future<void> verificar() async {
     if (_comprobando) return;
     _comprobando = true;

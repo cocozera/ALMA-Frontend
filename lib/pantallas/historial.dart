@@ -12,11 +12,10 @@ import '../widgets/tarjeta.dart';
 import 'captura.dart';
 import 'reporte.dart';
 
-/// Lo que se puede hacer con un escaneo desde su boton de opciones.
+/// Opciones de un escaneo.
 enum _AccionEscaneo { reportar, borrar }
 
-/// Identificaciones guardadas, de GET /usuario/escaneos. Solo existen con
-/// cuenta: sin sesion el backend no guarda nada y no hay historial que ver.
+/// Pantalla de historial.
 class PantallaHistorial extends StatefulWidget {
   const PantallaHistorial({super.key});
 
@@ -37,7 +36,7 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
     EstadoServicio.actual?.addListener(_alVolverElServicio);
   }
 
-  /// Si la carga habia fallado por la caida, se reintenta sola al volver.
+  /// Si fallo por la caida, reintenta al volver el servicio.
   void _alVolverElServicio() {
     final estado = EstadoServicio.actual;
     if (estado != null && !estado.caido && _error != null && mounted) _cargar();
@@ -72,14 +71,14 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
     }
   }
 
-  /// Lo primero que se escucha al abrir: cuantos hay, sin tener que recorrer.
+  /// Al abrir dice cuantos escaneos hay.
   String _resumenDeCarga(int cantidad) {
     if (cantidad == 0) return 'Tu historial está vacío.';
     if (cantidad == 1) return 'Tenés 1 medicamento en el historial.';
     return 'Tenés $cantidad medicamentos en el historial.';
   }
 
-  /// Opciones de un escaneo: reportarlo o borrarlo del historial.
+  /// Reportar o borrar un escaneo.
   Future<void> _opciones(Escaneo escaneo) async {
     final accion = await mostrarOpciones<_AccionEscaneo?>(
       context,
@@ -118,8 +117,7 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
     }
   }
 
-  /// Reporta, o quita el reporte si ya estaba: la eleccion ya se hizo en las
-  /// opciones, no se vuelve a preguntar.
+  /// Reporta, o quita el reporte si ya estaba.
   Future<void> _reportar(Escaneo escaneo) async {
     final nuevo = escaneo.reporte == null
         ? await reportarEscaneo(context, escaneoId: escaneo.id)
@@ -135,7 +133,7 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
     });
   }
 
-  /// Pide confirmacion antes de un borrado: ninguno de los dos se deshace.
+  /// Confirma antes de borrar.
   Future<bool> _confirmar(String titulo, String cuerpo) async {
     final si = await mostrarOpciones<bool>(
       context,
@@ -181,8 +179,6 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
     });
   }
 
-  /// Borra todo el historial. Antes la unica forma era eliminar la cuenta
-  /// entera, y para un dato de salud eso es poco control.
   Future<void> _vaciar() async {
     final confirmado = await _confirmar(
       '¿Borrar todo el historial?',
@@ -322,8 +318,6 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
             ),
             const SizedBox(height: MedidasAlma.separacion),
           ],
-          // Al final de la lista y no fija abajo: es una accion rara e
-          // irreversible, no tiene que quedar a mano de un toque distraido.
           const SizedBox(height: MedidasAlma.separacion),
           BotonAlma(
             texto: 'Borrar todo el historial',
@@ -340,17 +334,16 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
   }
 }
 
-/// Como se nombra un escaneo: la marca, o la droga si la marca no se leyo.
+/// Nombre del escaneo, la marca o si no la droga.
 String _tituloDe(Escaneo escaneo) =>
     escaneo.marca ?? escaneo.droga ?? 'No se pudo leer';
 
-/// Un escaneo del historial: fecha, marca, detalle, escuchar y opciones.
+/// Item del historial.
 class _TarjetaEscaneo extends StatelessWidget {
   const _TarjetaEscaneo({required this.escaneo, required this.onOpciones});
 
   final Escaneo escaneo;
 
-  /// Abre las opciones del escaneo: reportarlo o borrarlo.
   final VoidCallback onOpciones;
 
   @override
@@ -358,7 +351,6 @@ class _TarjetaEscaneo extends StatelessWidget {
     final resumen = textoDeEscaneo(escaneo);
     final dosisSinConfirmar =
         escaneo.dosis != null && !escaneo.verificado('dosis');
-    // Si no se leyo la marca, el titulo lo ocupa la droga y no se repite abajo.
     final titulo = _tituloDe(escaneo);
     final reporte = escaneo.reporte;
     final reportado =
@@ -389,8 +381,6 @@ class _TarjetaEscaneo extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(detalle, style: EstilosAlma.detalleHistorial),
                   ],
-                  // La salvedad viaja pegada al dato: no se puede mostrar una
-                  // dosis sin confirmar como si estuviera confirmada.
                   if (dosisSinConfirmar) ...[
                     const SizedBox(height: 2),
                     Text(
@@ -428,9 +418,7 @@ class _TarjetaEscaneo extends StatelessWidget {
   }
 }
 
-/// Fecha en la forma del prototipo: "Hoy, 9:12", "Ayer, 21:40", "12 ago, 8:05".
-///
-/// Se arma a mano para no sumar `intl` por tres formatos.
+/// Fecha como Hoy, Ayer o dia y mes.
 String _fechaRelativa(DateTime? fecha) {
   if (fecha == null) return 'Sin fecha';
   const meses = [

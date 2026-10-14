@@ -8,17 +8,11 @@ import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/dialogo_opciones.dart';
 
-/// Lo que se dice y se muestra cuando el reporte quedo enviado.
 const String textoReportado =
     'Gracias, quedó reportado que la lectura estuvo mal. Lo vamos a usar '
     'para mejorar.';
 
-/// Reporta el escaneo con un solo toque: no se pregunta que dato fallo,
-/// porque quien no ve o no lee no tiene por que saberlo. Si ya estaba
-/// reportado, ofrece quitar el reporte (por si se toco sin querer).
-///
-/// Devuelve como quedo: [CampoReporte.todo] si quedo reportado, `null` si se
-/// quito, o [actual] sin cambios si se cancelo o fallo el envio.
+/// Reporta el escaneo con un solo toque, sin preguntar que fallo.
 Future<CampoReporte?> reportarEscaneo(
   BuildContext context, {
   required int escaneoId,
@@ -58,7 +52,6 @@ Future<CampoReporte?> reportarEscaneo(
   if (!enviado) return null;
   if (!context.mounted) return CampoReporte.todo;
 
-  // El cartel se anuncia solo al abrirse; "Fue sin querer" deshace el toque.
   final deshacer = await mostrarOpciones<bool>(
     context,
     titulo: 'Reporte enviado',
@@ -87,7 +80,7 @@ Future<CampoReporte?> reportarEscaneo(
       : CampoReporte.todo;
 }
 
-/// Quita el reporte de un escaneo y lo avisa. Devuelve si se pudo.
+/// Quita el reporte de un escaneo y lo avisa.
 Future<bool> quitarReporte(
   BuildContext context, {
   required int escaneoId,
