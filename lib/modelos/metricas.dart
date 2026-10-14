@@ -1,9 +1,6 @@
-/// Lo que devuelven GET /metricas y GET /metricas/reportes (solo admin).
-///
-/// Ninguno trae datos de la persona: solo agregados y lo que leyo la app.
 library;
 
-/// Una cantidad y su porcentaje sobre el total de escaneos del periodo.
+/// Cantidad y porcentaje sobre el total del periodo.
 class Cantidad {
   const Cantidad(this.cantidad, this.pct);
 
@@ -19,7 +16,7 @@ class Cantidad {
   }
 }
 
-/// Como le fue a un dato (marca, droga o dosis) en el periodo.
+/// Resultados de un campo en el periodo.
 class MetricaCampo {
   const MetricaCampo({
     required this.coberturaPct,
@@ -41,7 +38,7 @@ class MetricaCampo {
   );
 }
 
-/// Una marca con reportes: cuantos sobre cuantas veces se escaneo.
+/// Marca con reportes y cuantas veces se escaneo.
 class MarcaReportada {
   const MarcaReportada(this.marca, this.reportes, this.escaneos, this.pct);
 
@@ -58,7 +55,7 @@ class MarcaReportada {
   );
 }
 
-/// Los escaneos de una semana (que empieza el lunes [semana]).
+/// Escaneos de una semana, desde el lunes.
 class Semana {
   const Semana(
     this.semana,
@@ -80,7 +77,7 @@ class Semana {
   );
 }
 
-/// El tablero completo de GET /metricas.
+/// Tablero de metricas.
 class Metricas {
   const Metricas({
     required this.totalEscaneos,
@@ -102,14 +99,11 @@ class Metricas {
   final Cantidad completosSinReporte;
   final Cantidad conReporte;
 
-  /// completo, parcial e insuficiente.
   final Map<String, Cantidad> porNivel;
   final double confiablesPct;
 
-  /// marca, droga y dosis.
   final Map<String, MetricaCampo> porCampo;
 
-  /// marca, droga, dosis y todo.
   final Map<String, int> reportesPorCampo;
 
   final double? confianzaSinReporte;
@@ -118,7 +112,6 @@ class Metricas {
   final double imagenesPorEscaneo;
   final List<Semana> evolucionSemanal;
 
-  /// Por que "sin reporte" no es lo mismo que "correcto"; se muestra siempre.
   final String advertencia;
 
   factory Metricas.desdeJson(Map<String, dynamic> json) {
@@ -161,7 +154,7 @@ class Metricas {
   }
 }
 
-/// Un escaneo reportado, de GET /metricas/reportes: lo que leyo la app.
+/// Escaneo reportado y lo que leyo la app.
 class ReporteAdmin {
   const ReporteAdmin({
     required this.id,
@@ -177,7 +170,6 @@ class ReporteAdmin {
   final String nivel;
   final int cantidadImagenes;
 
-  /// marca, droga y dosis tal como se leyeron (`null` si no se leyo).
   final Map<String, String?> valores;
   final Map<String, double> confianzas;
 

@@ -16,6 +16,14 @@ void main() {
     expect(textoAperturaCamara(primeraVez: false), 'Cámara lista.');
   });
 
+  test('con encuadre automático la apertura dice que la foto sale sola', () {
+    final texto = textoAperturaCamara(primeraVez: true, automatico: true);
+    expect(texto, contains('se saca sola'));
+    expect(texto, isNot(contains('Sacar la foto')));
+    expect(textoAperturaCamara(primeraVez: false, automatico: true),
+        'Cámara lista.');
+  });
+
   test('el zoom se dice en palabras', () {
     expect(textoZoom(1), 'Sin zoom');
     expect(textoZoom(1.5), 'Zoom de 1,5 veces');
@@ -43,10 +51,8 @@ void main() {
     final nodo = visor.evaluate().single;
     expect(nodo.label, contains('enfocar'));
     expect(nodo.label, contains('acercar o alejar'));
-    // La foto se saca solo con el botón: el visor no se presenta como tal.
     expect(nodo.label, isNot(startsWith('Sacar la foto')));
     expect(find.semantics.byLabel(RegExp('^Sacar la foto')), findsOne);
-    // Sin cámara (como en las pruebas) la linterna no se ofrece.
     expect(find.semantics.byLabel(RegExp('^Linterna')), findsNothing);
     manejador.dispose();
   });

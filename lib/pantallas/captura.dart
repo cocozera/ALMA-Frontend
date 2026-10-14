@@ -1,9 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image/image.dart' as img;
 
 import '../diseno/tema.dart';
@@ -11,41 +13,41 @@ import '../modelos/identificacion.dart';
 import '../modelos/sesion.dart';
 import '../opciones.dart';
 import '../servicios/api.dart';
+import '../servicios/guia_encuadre.dart';
 import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/marco_escaneo.dart';
 import '../widgets/tarjeta.dart';
 import 'resultado.dart';
 
-/// Envio de varias tomas del mismo envase al backend, que las combina y se
-/// queda con la mejor lectura de cada dato.
-///
-/// Se ofrece solo cuando la lectura salio incompleta y quedan tomas: sacar
-/// otra cara de la caja suele completar el dato que falto, y lo ya leido no
-/// se pierde. El tope lo pone el backend en [AlmaApi.maxImagenes].
-/// Poner en `false` para volver a mandar una sola foto por consulta.
 const bool capturaVariasTomas = true;
 
-/// La guia completa de la camara ya se dijo en esta apertura de la app.
 bool _guiaCompletaDicha = false;
 
-/// Vuelve a dejar pendiente la guia completa, como al abrir la app (pruebas).
+/// Solo para pruebas.
 @visibleForTesting
 void reiniciarGuiaCamara() => _guiaCompletaDicha = false;
 
-/// Lo que se dice al abrir la camara: la guia entera la primera vez de cada
-/// apertura de la app, despues solo que esta lista.
-String textoAperturaCamara({required bool primeraVez}) => primeraVez
-    ? 'Cámara lista. Apuntá al frente de la caja, a unos 20 centímetros, y '
-        'tocá el botón Sacar la foto, abajo de todo.'
-    : 'Cámara lista.';
+/// Lo que se dice al abrir la camara.
+String textoAperturaCamara({required bool primeraVez, bool automatico = false}) {
+  if (!primeraVez) return 'Cámara lista.';
+  return automatico
+      ? 'Cámara lista. Apuntá al frente de la caja, a unos 20 centímetros. '
+          'Cuando esté bien encuadrada, la foto se saca sola.'
+      : 'Cámara lista. Apuntá al frente de la caja, a unos 20 centímetros, y '
+          'tocá el botón Sacar la foto, abajo de todo.';
+}
 
-/// Como se dice el zoom: "Sin zoom" en el minimo, "Zoom de 1,5 veces" si no.
+const String avisoEncuadreAutomatico = 'Tenés el encuadre automático: la foto '
+    'se saca sola cuando la caja está bien. Si querés desactivarlo, tocá el '
+    'botón Auto, arriba.';
+
+/// Como se dice el zoom en voz alta.
 String textoZoom(double nivel, {double minimo = 1}) => nivel <= minimo + 0.05
     ? 'Sin zoom'
     : 'Zoom de ${nivel.toStringAsFixed(1).replaceAll('.', ',')} veces';
 
-/// Camara real: saca la foto, la manda a /identificar y va al resultado.
+/// Saca la foto, la manda a identificar y muestra el resultado.
 class PantallaCaptura extends StatefulWidget {
   const PantallaCaptura({super.key});
 
@@ -54,29 +56,29 @@ class PantallaCaptura extends StatefulWidget {
 }
 
 class _PantallaCapturaState extends State<PantallaCaptura> {
-  // El cliente de la sesion: lleva el token, y con token el backend guarda el
-  // escaneo en el historial. Sin sesion identifica igual, de forma anonima.
   final AlmaApi _api = Sesion.actual.api;
   CameraController? _camara;
   String? _error;
   bool _procesando = false;
-  // La camara frontal/webcam entrega la imagen espejada; hay que corregirla.
   bool _debeDesespejar = false;
-  // Foto tomada: mientras se procesa se muestra congelada en vez del video.
   Uint8List? _fotoCapturada;
-  // Tomas ya enviadas del mismo envase: se reenvian juntas al agregar otra.
   final List<ImagenCaptura> _tomas = [];
 
-  // Lo ultimo que se anuncio de la pantalla: region viva para TalkBack.
   String _anuncio = '';
   double _zoom = 1, _zoomMin = 1, _zoomMax = 1, _zoomAlEmpezar = 1;
   bool _linterna = false;
-  // Punto enfocado, en coordenadas del visor de 0 a 1; null = centro.
   Offset? _puntoFoco;
-  // El circulo de enfoque se ve un momento y se va.
   bool _mostrarCirculo = false;
 
-  /// Guia de encuadre de la toma que sigue, segun cuantas ya se enviaron.
+  final GuiaEncuadre _guia = GuiaEncuadre();
+  TextRecognizer? _reconocedor;
+  bool _guiaActiva = false;
+  bool _analizando = false;
+  DateTime _ultimoAnalisis = DateTime.fromMillisecondsSinceEpoch(0);
+
+  bool get _guiaDisponible =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   String get _guiaToma {
     switch (_tomas.length) {
       case 0:
@@ -94,17 +96,19 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     _iniciarCamara(presentar: true);
   }
 
-  /// Dice algo por voz y lo deja en la region viva, asi le llega igual a
-  /// quien usa TalkBack (la voz de la app se calla cuando hay lector).
+  /// Lo dice en voz y lo deja para TalkBack.
   void _decir(String texto) {
     if (!mounted) return;
-    setState(() => _anuncio = texto);
+    // Caracter invisible para que TalkBack repita la frase.
+    setState(() => _anuncio = texto == _anuncio ? '$texto\u200B' : texto);
     anunciar(context, texto, automatico: true);
   }
 
-  /// Lo que hizo una herramienta (zoom, linterna): por voz y, para TalkBack,
-  /// por la region viva del encabezado. Sin texto en pantalla.
-  void _herramienta(String texto) => _decir(texto);
+  /// Anuncia zoom, linterna o enfoque.
+  void _herramienta(String texto) {
+    _guia.callarPor(const Duration(seconds: 3));
+    _decir(texto);
+  }
 
   Future<void> _iniciarCamara({bool presentar = false}) async {
     try {
@@ -113,19 +117,20 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
         setState(() => _error = 'No se encontró ninguna cámara en el equipo.');
         return;
       }
-      // Para escanear conviene la trasera; si no hay (ej. webcam), la primera.
       final elegida = camaras.firstWhere(
         (c) => c.lensDirection == CameraLensDirection.back,
         orElse: () => camaras.first,
       );
-      // En web la webcam viene espejada; en movil, solo la frontal.
       _debeDesespejar = kIsWeb
           ? elegida.lensDirection != CameraLensDirection.back
           : elegida.lensDirection == CameraLensDirection.front;
+      _guiaActiva = _guiaDisponible && Sesion.actual.guiaEncuadre;
       final controlador = CameraController(
         elegida,
         ResolutionPreset.medium,
         enableAudio: false,
+        // El reconocedor de texto lee este formato directamente.
+        imageFormatGroup: _guiaDisponible ? ImageFormatGroup.nv21 : null,
       );
       await controlador.initialize();
       if (!mounted) {
@@ -136,9 +141,14 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       if (!mounted) return;
       setState(() => _camara = controlador);
       if (presentar) {
-        _decir(textoAperturaCamara(primeraVez: !_guiaCompletaDicha));
+        _decir(textoAperturaCamara(
+          primeraVez: !_guiaCompletaDicha,
+          automatico: _guiaActiva,
+        ));
         _guiaCompletaDicha = true;
+        _avisarEncuadreAutomatico();
       }
+      if (_guiaActiva) await _arrancarGuia(controlador);
     } catch (e) {
       setState(() => _error = 'No se pudo usar la cámara. Revisá que ALMA '
           'tenga permiso para usarla, en los ajustes del teléfono.'
@@ -146,14 +156,11 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     }
   }
 
-  /// Enfoque y luz automaticos, flash apagado (salvo la linterna) y el rango
-  /// de zoom. Cada cosa por separado: si el equipo o el navegador no la
-  /// soporta, se sigue sin ella.
+  /// Configura enfoque, luz, flash y zoom.
   Future<void> _configurar(CameraController c) async {
     await _probar(() => c.setFocusMode(FocusMode.auto));
     await _probar(() => c.setExposureMode(ExposureMode.auto));
-    // La camara se reinicia despues de cada foto y la luz se apaga con ella:
-    // el boton tiene que volver a mostrarla apagada.
+    // La linterna se apaga al reiniciar la camara.
     _linterna = false;
     await _probar(() => c.setFlashMode(FlashMode.off));
     await _probar(() async {
@@ -164,20 +171,48 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     _puntoFoco = null;
   }
 
+  /// Aviso de la primera vez que se abre la camara.
+  void _avisarEncuadreAutomatico() {
+    final sesion = Sesion.actual;
+    if (!_guiaActiva || !sesion.avisoGuiaPendiente) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text(avisoEncuadreAutomatico),
+      duration: Duration(seconds: 7),
+    ));
+    sesion.marcarAvisoGuia();
+  }
+
+  /// Prende o apaga el encuadre automatico.
+  Future<void> _alternarGuia() async {
+    final c = _camara;
+    if (c == null || _procesando) return;
+    final prender = !_guiaActiva;
+    await Sesion.actual.cambiarGuiaEncuadre(prendida: prender);
+    if (!mounted) return;
+    setState(() => _guiaActiva = prender);
+    if (prender) {
+      await _arrancarGuia(c);
+    } else {
+      await _frenarGuia(c);
+    }
+    _herramienta(prender
+        ? 'Encuadre automático prendido. La foto se saca sola.'
+        : 'Encuadre automático apagado. Sacá la foto con el botón.');
+  }
+
   Future<void> _probar(Future<void> Function() accion) async {
     try {
       await accion();
     } catch (_) {
-      // No soportado en este equipo: la camara funciona igual sin esto.
     }
   }
 
-  /// Enfoca y mide la luz en [punto] (de 0 a 1 dentro del visor).
+  /// Enfoca y mide la luz en el punto tocado.
   Future<void> _enfocar(Offset punto) async {
     final c = _camara;
     if (c == null || _procesando) return;
-    // Se indica con el circulo, una vibracion corta y la voz. La vibracion
-    // "de seleccion" es tan suave que muchos equipos la ignoran.
     await HapticFeedback.vibrate();
     setState(() {
       _puntoFoco = punto;
@@ -188,8 +223,6 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     if (c.value.exposurePointSupported) {
       await _probar(() => c.setExposurePoint(punto));
     }
-    // Por voz y, para TalkBack, por la region viva del encabezado: sin
-    // cartel en pantalla.
     _herramienta('Enfocado');
     await Future<void>.delayed(const Duration(milliseconds: 900));
     if (mounted && _puntoFoco == punto) setState(() => _mostrarCirculo = false);
@@ -218,8 +251,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     _herramienta(prender ? 'Linterna prendida' : 'Linterna apagada');
   }
 
-  /// Justo antes de la foto: enfoca (en el punto tocado o al centro), deja
-  /// que asiente y fija enfoque y luz para que no cambien al disparar.
+  /// Fija enfoque y luz antes de disparar.
   Future<void> _fijarParaLaToma(CameraController c) async {
     final punto = _puntoFoco ?? const Offset(0.5, 0.5);
     await _probar(() => c.setFocusMode(FocusMode.auto));
@@ -229,12 +261,86 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     await _probar(() => c.setExposureMode(ExposureMode.locked));
   }
 
+  /// Arranca la guia de encuadre.
+  Future<void> _arrancarGuia(CameraController c) async {
+    _reconocedor ??= TextRecognizer();
+    _guia.reiniciar();
+    _guia.callarPor(const Duration(seconds: 4));
+    if (!c.value.isStreamingImages) {
+      await _probar(() => c.startImageStream(_analizar));
+    }
+  }
+
+  Future<void> _frenarGuia(CameraController c) async {
+    if (c.value.isStreamingImages) await _probar(c.stopImageStream);
+  }
+
+  /// Analiza una imagen cada 300 ms para la guia.
+  Future<void> _analizar(CameraImage imagen) async {
+    final reconocedor = _reconocedor;
+    final c = _camara;
+    if (reconocedor == null || c == null || _analizando || _procesando) return;
+    final ahora = DateTime.now();
+    if (ahora.difference(_ultimoAnalisis) < const Duration(milliseconds: 300)) {
+      return;
+    }
+    if (imagen.format.group != ImageFormatGroup.nv21 || imagen.planes.isEmpty) {
+      return;
+    }
+    _analizando = true;
+    _ultimoAnalisis = ahora;
+    try {
+      final rotacion = InputImageRotationValue.fromRawValue(
+              c.description.sensorOrientation) ??
+          InputImageRotation.rotation0deg;
+      final plano = imagen.planes.first;
+      final entrada = InputImage.fromBytes(
+        bytes: plano.bytes,
+        metadata: InputImageMetadata(
+          size: Size(imagen.width.toDouble(), imagen.height.toDouble()),
+          rotation: rotacion,
+          format: InputImageFormat.nv21,
+          bytesPerRow: plano.bytesPerRow,
+        ),
+      );
+      final texto = await reconocedor.processImage(entrada);
+      // Con la camara de costado se invierten ancho y alto.
+      final deCostado = rotacion == InputImageRotation.rotation90deg ||
+          rotacion == InputImageRotation.rotation270deg;
+      final tam = deCostado
+          ? Size(imagen.height.toDouble(), imagen.width.toDouble())
+          : Size(imagen.width.toDouble(), imagen.height.toDouble());
+      final encuadre = evaluarEncuadre(
+        [for (final b in texto.blocks) (b.boundingBox, b.text)],
+        tam,
+      );
+      if (!mounted || _procesando) return;
+      await _seguir(_guia.mirar(encuadre));
+    } catch (_) {
+    } finally {
+      _analizando = false;
+    }
+  }
+
+  Future<void> _seguir(Indicacion indicacion) async {
+    if (indicacion.vibrar >= 1) await HapticFeedback.vibrate();
+    if (indicacion.vibrar >= 2) {
+      await Future<void>.delayed(const Duration(milliseconds: 180));
+      await HapticFeedback.vibrate();
+    }
+    final frase = indicacion.decir;
+    if (frase != null) _decir(frase);
+    if (indicacion.sacarFoto && _camara != null && !_procesando) {
+      await _capturar();
+    }
+  }
+
   Future<void> _capturar() async {
     final camara = _camara;
     if (camara == null || _procesando) return;
     setState(() => _procesando = true);
+    await _frenarGuia(camara);
     await _fijarParaLaToma(camara);
-    // Confirma por vibracion que la foto se tomo, sin depender de la vista.
     await HapticFeedback.mediumImpact();
     try {
       final foto = await camara.takePicture();
@@ -242,29 +348,21 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       var nombre = foto.name.isNotEmpty ? foto.name : 'captura.jpg';
       var tipo = foto.mimeType ?? 'image/jpeg';
       if (_debeDesespejar) {
-        // Espejada, el OCR no puede leer el texto: se corrige antes de enviar.
+        // El OCR no lee texto espejado.
         bytes = _desespejar(bytes);
         nombre = 'captura.jpg';
         tipo = 'image/jpeg';
       }
-      // Congela la imagen (ya corregida) mientras el backend la procesa.
       if (mounted) setState(() => _fotoCapturada = bytes);
-      // Las tomas anteriores viajan de nuevo: el backend se queda con la mejor
-      // lectura de cada dato, en vez de reemplazar lo leido por la ultima foto.
       final tomas = [
         ..._tomas,
         ImagenCaptura(bytes, nombre: nombre, tipo: tipo),
       ];
       final Identificacion resultado = await _api.identificar(tomas);
       if (!mounted) return;
-      // Se acumula recien ahora: una toma que fallo no sirve para la siguiente.
       _tomas
         ..clear()
         ..addAll(tomas);
-      // El historial ya no se arma aca: si viajo el token, el backend guardo
-      // el escaneo solo. Ojo si se reactiva la multi-toma, porque cada envio
-      // es una entrada nueva alla y el mismo envase quedaria repetido.
-      // Reutilizar el controlador tras navegar deja el preview en negro.
       await _camara?.dispose();
       if (mounted) setState(() => _camara = null);
       if (!mounted) return;
@@ -272,9 +370,6 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
         MaterialPageRoute<bool>(
           builder: (_) => PantallaResultado(
             identificacion: resultado,
-            // Sin nada leido la primera foto no aporta: conviene rehacerla.
-            // Y con la dosis sin confirmar tampoco sirve otra toma, porque
-            // ahi el problema no es la lectura sino el registro oficial.
             puedeAgregarFoto: capturaVariasTomas &&
                 resultado.estado == EstadoLectura.incompleto &&
                 tomas.length < AlmaApi.maxImagenes,
@@ -282,31 +377,25 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
         ),
       );
       if (agregarOtra != true) {
-        // Empieza de cero: lo anterior puede ser de otra caja.
         _tomas.clear();
       }
       if (mounted) setState(() => _fotoCapturada = null);
-      // Sin la vista, el unico aviso de que hay que sacar otra foto es la voz.
       await _iniciarCamara(presentar: agregarOtra != true);
       if (agregarOtra == true) _decir(_guiaToma);
     } catch (e) {
       if (mounted) {
-        // El cliente ya traduce los codigos del backend a algo comunicable;
-        // se anuncia ademas de mostrarlo, porque quien no ve la pantalla no
-        // se entera de que apareció un cartel.
         final motivo = e is ErrorApi
             ? e.mensaje
             : 'No se pudo procesar. Verificá que el servicio esté disponible.';
         avisar(context, '$motivo${mostrarDiagnostico && e is! ErrorApi ? '\n$e' : ''}');
       }
     } finally {
-      // Si fallo, la camara sigue: vuelve al enfoque y la luz automaticos.
       final c = _camara;
       if (c != null) {
         await _probar(() => c.setFocusMode(FocusMode.auto));
         await _probar(() => c.setExposureMode(ExposureMode.auto));
+        if (_guiaActiva) await _arrancarGuia(c);
       }
-      // Descongela: en el camino de error no se reinicio la camara.
       if (mounted) {
         setState(() {
           _procesando = false;
@@ -316,7 +405,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     }
   }
 
-  /// Voltea la imagen para deshacer el espejo de la camara frontal.
+  /// Voltea la imagen espejada.
   Uint8List _desespejar(Uint8List bytes) {
     final imagen = img.decodeImage(bytes);
     if (imagen == null) return bytes;
@@ -326,10 +415,10 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
   @override
   void dispose() {
     _camara?.dispose();
+    _reconocedor?.close();
     super.dispose();
   }
 
-  /// Lo que se dice al pedir ayuda por voz: como encuadrar y como disparar.
   String get _ayuda =>
       '$_guiaToma Tocá el botón Sacar la foto, abajo de todo. Tocar la imagen '
       'enfoca ese punto y con dos dedos acercás. El teléfono vibra cuando '
@@ -372,15 +461,17 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
               ),
               ),
               ),
-                  // Fuera del visor: con zoom no se toca sin querer.
+                  if (_guiaDisponible &&
+                      _camara != null &&
+                      _fotoCapturada == null) ...[
+                    _botonGuia(puedeCapturar),
+                    const SizedBox(width: 10),
+                  ],
                   if (!kIsWeb && _camara != null && _fotoCapturada == null)
                     _botonLinterna(puedeCapturar),
                 ],
               ),
             ),
-            // El visor enfoca y hace zoom; la foto se saca solo con el boton,
-            // asi un toque a ciegas no dispara una toma movida.
-            // Ocupa el lugar libre: los botones de abajo quedan siempre a la vista.
             Expanded(
               child: Padding(
                 padding:
@@ -388,7 +479,6 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
                 child: _visor(puedeCapturar),
               ),
             ),
-            // Solo en la segunda y tercera foto: que cara de la caja sacar.
             if (_tomas.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -464,7 +554,6 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
 
   Widget _vistaCamara() {
     if (_error != null) {
-      // Sobre el visor oscuro el texto va claro, no navy.
       return Container(
         alignment: Alignment.center,
         padding: const EdgeInsets.all(20),
@@ -475,7 +564,6 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
         ),
       );
     }
-    // Ya se tomo la foto: se muestra congelada con el indicador de proceso.
     final foto = _fotoCapturada;
     if (foto != null) {
       return Semantics(
@@ -537,9 +625,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     );
   }
 
-  /// Tocar enfoca ahi, dos dedos hacen zoom. Con TalkBack: doble toque enfoca
-  /// al centro y deslizar hacia arriba o abajo acerca o aleja. Usa hasta su
-  /// alto de diseno, centrado; en pantallas bajas se achica.
+  /// Visor con enfoque al tocar y zoom con dos dedos.
   Widget _visor(bool activo) {
     const paso = 0.5;
     return LayoutBuilder(
@@ -606,7 +692,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     );
   }
 
-  /// Linterna redonda junto al titulo, de 56 x 56 para tocarla a ciegas.
+  /// Boton de linterna.
   Widget _botonLinterna(bool activo) {
     return Semantics(
       button: true,
@@ -637,7 +723,54 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     );
   }
 
-  /// Recorta la vista de la camara al cuadrado del marco, sin deformarla.
+  /// Boton Auto del encuadre automatico.
+  Widget _botonGuia(bool activo) {
+    final color = _guiaActiva ? ColoresAlma.blanco : ColoresAlma.azul;
+    return Semantics(
+      button: true,
+      toggled: _guiaActiva,
+      label: _guiaActiva
+          ? 'Encuadre automático prendido. La foto se saca sola. Tocá para '
+              'apagarlo.'
+          : 'Encuadre automático apagado. Tocá para que la foto se saque sola.',
+      excludeSemantics: true,
+      child: Material(
+        color: _guiaActiva ? ColoresAlma.azul : ColoresAlma.blanco,
+        shape: const StadiumBorder(
+          side: BorderSide(color: ColoresAlma.bordeBoton, width: 2),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: activo ? _alternarGuia : null,
+          child: SizedBox(
+            height: 56,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _guiaActiva
+                        ? Icons.center_focus_strong
+                        : Icons.center_focus_weak,
+                    color: color,
+                    size: 24,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Auto',
+                    style: EstilosAlma.botonMini.copyWith(color: color),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Recorta la camara al marco sin deformarla.
   Widget _preview(CameraController camara) {
     final tam = camara.value.previewSize;
     if (tam == null) return CameraPreview(camara);
@@ -645,7 +778,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       child: FittedBox(
         fit: BoxFit.cover,
         child: SizedBox(
-          // previewSize viene apaisada: se invierten los lados.
+          // La vista previa viene apaisada.
           width: tam.height,
           height: tam.width,
           child: CameraPreview(camara),

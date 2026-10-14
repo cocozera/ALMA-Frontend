@@ -9,8 +9,7 @@ import '../widgets/campo_texto.dart';
 import '../widgets/tarjeta.dart';
 import 'login.dart';
 
-/// Alta de cuenta contra /auth/registro. Devuelve `true` si la sesion quedo
-/// abierta, para que la pantalla que la abrio se actualice.
+/// Pantalla para crear cuenta.
 class PantallaCrearCuenta extends StatefulWidget {
   const PantallaCrearCuenta({super.key});
 
@@ -34,7 +33,7 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
     super.dispose();
   }
 
-  /// Valida con los mismos criterios que exige el backend en /auth/registro.
+  /// Valida igual que el backend.
   String? _problema() {
     if (_nombre.text.trim().isEmpty) return 'Escribí tu nombre.';
     if (_apellido.text.trim().isEmpty) return 'Escribí tu apellido.';
@@ -48,7 +47,6 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
   @override
   void initState() {
     super.initState();
-    // Al abrirse dice que pantalla es; con TalkBack no, porque ya la lee el.
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => anunciar(
         context,
@@ -82,9 +80,6 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
         password: _contrasena.text,
         nombre: _nombre.text.trim(),
         apellido: _apellido.text.trim(),
-        // El rediseno saca la casilla de "recordar mi sesion" y en cambio pone
-        // "Cerrar sesion" en Mi cuenta, que solo tiene sentido si la sesion
-        // sobrevive al cierre de la app.
         recordar: true,
       );
       if (!mounted) return;
@@ -101,8 +96,6 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
     }
   }
 
-  /// Va a iniciar sesion. El prototipo enlaza login con registro pero no al
-  /// revés, y sin esto la pantalla de login quedaria inalcanzable.
   Future<void> _iniciarSesion() async {
     final entro = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(builder: (_) => const PantallaLogin()),

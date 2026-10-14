@@ -58,7 +58,6 @@ void main() {
     expect(find.text('Entendí, seguir'), findsOneWidget);
 
     await estado.verificar();
-    // La ruedita de "Reintentando" no se detiene: cuadros fijos, no pumpAndSettle.
     await tester.pump();
     await tester.pump();
     expect(find.text('ALMA está fuera de servicio'), findsOneWidget);
@@ -68,7 +67,6 @@ void main() {
     await estado.verificar();
     await tester.pumpAndSettle();
     expect(find.text('ALMA está fuera de servicio'), findsNothing);
-    // Sigue en la misma pantalla que antes de la caida.
     expect(find.text('Entendí, seguir'), findsOneWidget);
     expect(muda.dicho.last, textoServicioVuelto);
     estado.dispose();

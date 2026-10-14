@@ -4,8 +4,7 @@ import 'package:alma_frontend/modelos/identificacion.dart';
 import 'package:alma_frontend/servicios/voz.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Los JSON de estos casos son respuestas reales del backend documentadas en
-/// la guia de la API: sirven de contrato verificable entre los dos repos.
+/// Respuestas reales del backend.
 void main() {
   Identificacion desde(String json) =>
       Identificacion.desdeJson(jsonDecode(json) as Map<String, dynamic>);
@@ -43,7 +42,6 @@ void main() {
       "advertencias": ["La dosis leída no figura en el registro oficial para este medicamento: se informa sin poder confirmarla"]
     }''');
 
-    // El dato se comunica igual: la salvedad no lo reemplaza.
     expect(id.dosis!.valor, '650 mg');
     expect(id.dosis!.verificado, isFalse);
     expect(id.alertas, isEmpty);
@@ -66,7 +64,6 @@ void main() {
     expect(id.nivel, NivelLectura.parcial);
     expect(id.marca!.valor, isNull);
     expect(id.hayDatos, isTrue);
-    // El texto_ocr es basura de lectura: nunca sale de diagnostico.
     expect(textoDeResultado(id), isNot(contains('Dr.')));
   });
 
@@ -96,7 +93,6 @@ void main() {
       "alertas": [], "confianza_ocr": 79.0
     }''');
 
-    // Sin `verificado` no se inventa una salvedad, y el texto se arma local.
     expect(id.dosis!.verificado, isTrue);
     expect(id.nivel, NivelLectura.parcial);
     expect(textoDeResultado(id), 'Marca IBUPIRAC, droga ibuprofeno, dosis 600 miligramos.');

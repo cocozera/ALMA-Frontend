@@ -2,45 +2,32 @@ import 'package:flutter/material.dart';
 
 import '../diseno/tema.dart';
 
-/// Variantes de boton del prototipo, por jerarquia y no por color.
+/// Variantes de boton.
 enum EstiloBoton {
-  /// Relleno azul: accion principal de una pantalla ya resuelta.
   primario,
 
-  /// Relleno azul oscuro: accion que afirma o avanza (entrar, crear, seguir).
   afirmativo,
 
-  /// Blanco con borde celeste: accion secundaria.
   secundario,
 
-  /// Como [secundario] pero con la letra mas oscura: el enlace entre crear
-  /// cuenta e iniciar sesion, que en el prototipo va en azul oscuro.
   secundarioOscuro,
 
-  /// Blanco con borde azul: secundaria que necesita mas presencia.
   secundarioAzul,
 
-  /// Blanco con borde rojo: cancelar, reportar, eliminar.
   destructivo,
 
-  /// Blanco pleno sin borde visible: para botones apoyados sobre el velo.
   sobreVelo,
 }
 
-/// Como se acomodan icono y texto dentro del boton.
+/// Icono y texto en fila o en columna.
 enum FormaBoton {
-  /// Icono y texto en fila, pegados a la izquierda. Es la forma mas comun.
   filaIzquierda,
 
-  /// Icono y texto en fila, centrados. Para botones que van de a pares.
   filaCentrada,
 
-  /// Icono arriba del texto. Para los pares chicos de Inicio y de captura.
   columna,
 }
 
-/// Boton del rediseno. El alto sale del prototipo y funciona como minimo:
-/// si la persona agranda la letra del sistema, el boton crece en vez de cortar.
 class BotonAlma extends StatelessWidget {
   const BotonAlma({
     super.key,
@@ -56,10 +43,8 @@ class BotonAlma extends StatelessWidget {
 
   final String texto;
 
-  /// En `null` el boton va sin icono.
   final IconData? icono;
 
-  /// Accion del boton. En `null` queda deshabilitado.
   final VoidCallback? onPressed;
 
   final EstiloBoton estilo;
@@ -67,7 +52,6 @@ class BotonAlma extends StatelessWidget {
   final double alto;
   final TextStyle estiloTexto;
 
-  /// Descripcion para el lector de pantalla; por defecto se lee [texto].
   final String? semantica;
 
   @override
@@ -106,9 +90,7 @@ class BotonAlma extends StatelessWidget {
         colorBorde = ColoresAlma.blanco;
     }
 
-    // El color lo manda la variante, no el estilo que llega de afuera: un
-    // estilo con color propio puede pintar el texto del mismo tono que el
-    // fondo y dejarlo invisible.
+    // El color lo manda la variante, para no quedar invisible.
     final Color colorTexto =
         onPressed == null ? contenido.withValues(alpha: 0.4) : contenido;
     final TextStyle estiloFinal = estiloTexto.copyWith(color: colorTexto);
@@ -155,9 +137,6 @@ class BotonAlma extends StatelessWidget {
           elevation: 0,
           minimumSize: Size.fromHeight(alto),
           padding: EdgeInsets.symmetric(
-            // En columna el ancho lo reparte la fila que lo contiene, asi que
-            // el relleno lateral va corto: con 12 de cada lado una palabra
-            // como "Escanear" se parte en dos renglones en equipos angostos.
             horizontal: switch (forma) {
               FormaBoton.filaIzquierda => 22,
               FormaBoton.filaCentrada => 12,
@@ -177,7 +156,7 @@ class BotonAlma extends StatelessWidget {
   }
 }
 
-/// Boton redondo con un solo icono, como el de escuchar en el historial.
+/// Boton redondo con icono.
 class BotonCircular extends StatelessWidget {
   const BotonCircular({
     super.key,
@@ -190,7 +169,6 @@ class BotonCircular extends StatelessWidget {
   final IconData icono;
   final VoidCallback? onPressed;
 
-  /// Obligatoria: sin texto visible, es lo unico que lee el lector.
   final String semantica;
 
   final double medida;
@@ -221,7 +199,7 @@ class BotonCircular extends StatelessWidget {
   }
 }
 
-/// Circulo de color con un icono blanco adentro, para titulos y estados.
+/// Circulo de color con icono.
 class InsigniaIcono extends StatelessWidget {
   const InsigniaIcono({
     super.key,
