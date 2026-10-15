@@ -109,6 +109,16 @@ class Sesion {
     await _abrir(token, recordar: recordar);
   }
 
+  /// Vuelve a pedir el perfil, por si confirmo el email desde el mail.
+  Future<void> refrescarPerfil() async {
+    if (api.token == null) return;
+    try {
+      _perfil = await api.perfil();
+    } on ErrorApi {
+      return;
+    }
+  }
+
   /// Cierra la sesion y borra el token guardado.
   Future<void> cerrar() async {
     _perfil = null;

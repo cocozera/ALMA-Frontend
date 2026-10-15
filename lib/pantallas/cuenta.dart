@@ -21,6 +21,29 @@ class PantallaCuenta extends StatefulWidget {
 class _PantallaCuentaState extends State<PantallaCuenta> {
   final Sesion _sesion = Sesion.actual;
   bool _ocupado = false;
+  bool _reenviando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sesion.refrescarPerfil().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  Future<void> _reenviarConfirmacion() async {
+    setState(() => _reenviando = true);
+    try {
+      await _sesion.api.reenviarConfirmacion();
+      if (!mounted) return;
+      avisar(context, 'Listo, te mandamos el mail de nuevo. Revisá tu correo.');
+    } on ErrorApi catch (e) {
+      if (!mounted) return;
+      avisar(context, e.mensaje);
+    } finally {
+      if (mounted) setState(() => _reenviando = false);
+    }
+  }
 
   Future<void> _cambiarVoz(bool prendida) async {
     await _sesion.cambiarVozAutomatica(prendida: prendida);
@@ -134,6 +157,26 @@ class _PantallaCuentaState extends State<PantallaCuenta> {
                     valor: perfil?.email ?? '',
                     estiloValor: EstilosAlma.valorEmail,
                   ),
+                  if (perfil != null && !perfil.emailConfirmado) ...[
+                    const SizedBox(height: MedidasAlma.separacion),
+                    const FranjaInfo(
+                      texto: 'Email sin confirmar. Te mandamos un mail con un '
+                          'botón para confirmarlo.',
+                      icono: Icons.mark_email_unread_outlined,
+                    ),
+                    const SizedBox(height: MedidasAlma.separacion),
+                    BotonAlma(
+                      texto: _reenviando ? 'Enviando...' : 'Reenviar el mail',
+                      icono: Icons.mail_outline,
+                      estilo: EstiloBoton.secundarioAzul,
+                      alto: MedidasAlma.altoBotonMedio,
+                      estiloTexto: EstilosAlma.botonChico,
+                      onPressed: _ocupado || _reenviando
+                          ? null
+                          : _reenviarConfirmacion,
+                      semantica: 'Reenviar el mail para confirmar tu email.',
+                    ),
+                  ],
                 ],
               ),
             ),
