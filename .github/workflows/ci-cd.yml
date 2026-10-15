@@ -14,7 +14,7 @@ concurrency:
 env:
   FLUTTER_VERSION: "3.44.8"
   BUCKET: alma-apk-9c17c3f7
-  URL_API: https://34-176-55-215.sslip.io
+  URL_API: https://alma-app.com.ar
 
 jobs:
   tests:
