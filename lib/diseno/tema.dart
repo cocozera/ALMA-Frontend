@@ -18,15 +18,17 @@ class ColoresAlma {
 
   static const Color bordeTarjeta = Color(0xFFCAF0F8);
 
-  static const Color bordeBoton = Color(0xFFADE8F4);
+  // Borde de los botones claros: el mismo azul del texto, para que se distingan del fondo.
+  static const Color bordeBoton = Color(0xFF0077B6);
 
   static const Color rojo = Color(0xFFB3242E);
 
-  static const Color bordeRojo = Color(0xFFE7B9BD);
+  static const Color bordeRojo = Color(0xFFB3242E);
 
   static const Color verde = Color(0xFF0F7D57);
 
-  static const Color grisCampo = Color(0xFF6E8AA8);
+  // Texto de ejemplo de los campos, con contraste suficiente sobre blanco.
+  static const Color grisCampo = Color(0xFF5C7999);
 
   static const Color franja = Color(0xFFEAF7FB);
 
