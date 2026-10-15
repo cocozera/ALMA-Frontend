@@ -10,6 +10,7 @@ import 'package:alma_frontend/modelos/sesion.dart';
 import 'package:alma_frontend/pantallas/cuenta.dart';
 import 'package:alma_frontend/pantallas/inicio.dart';
 import 'package:alma_frontend/pantallas/metricas.dart';
+import 'package:alma_frontend/pantallas/olvide_contrasena.dart';
 import 'package:alma_frontend/pantallas/reporte.dart';
 import 'package:alma_frontend/pantallas/resultado.dart';
 import 'package:alma_frontend/servicios/api.dart';
@@ -120,6 +121,15 @@ void main() {
       expect(perfil.nombreCompleto, 'Ramiro Lanci');
     });
 
+    test('el perfil dice si el email esta confirmado', () {
+      Perfil perfil(String extra) => Perfil.desdeJson(jsonDecode(
+          '{"id": 1, "email": "a@b.com", "nombre": "A", "apellido": "B"$extra}')
+          as Map<String, dynamic>);
+      expect(perfil(', "email_confirmado": false').emailConfirmado, isFalse);
+      expect(perfil(', "email_confirmado": true').emailConfirmado, isTrue);
+      expect(perfil('').emailConfirmado, isTrue);
+    });
+
     test('salud avisa si el backend corre sin persistencia', () {
       final apagada = Salud.desdeJson(jsonDecode(
           '{"estado": "ok", "persistencia": false}') as Map<String, dynamic>);
@@ -156,6 +166,29 @@ void main() {
           await api.identificar([ImagenCaptura(Uint8List.fromList([1, 2, 3]))]);
 
       expect(resultado.marca?.valor, 'IBUPIRAC');
+      expect(backend.autorizacion, 'Bearer un-token');
+    });
+
+    test('olvidé mi contraseña manda el email sin token', () async {
+      backend.responder = (_) => _Respuesta(204, null);
+      final api = AlmaApi(baseUrl: backend.url)..token = 'un-token';
+
+      await api.olvideContrasena('ana@example.com');
+
+      expect(backend.metodo, 'POST');
+      expect(backend.ruta, '/auth/olvide');
+      expect(backend.cuerpo, {'email': 'ana@example.com'});
+      expect(backend.autorizacion, isNull);
+    });
+
+    test('reenviar la confirmacion va con el token', () async {
+      backend.responder = (_) => _Respuesta(204, null);
+      final api = AlmaApi(baseUrl: backend.url)..token = 'un-token';
+
+      await api.reenviarConfirmacion();
+
+      expect(backend.metodo, 'POST');
+      expect(backend.ruta, '/usuario/confirmacion');
       expect(backend.autorizacion, 'Bearer un-token');
     });
 
@@ -333,7 +366,7 @@ void main() {
             password: 'secreta123',
           ));
       await tester.pumpWidget(const MaterialApp(home: PantallaCuenta()));
-      await tester.pumpAndSettle();
+      await _esperarBackend(tester);
       expect(Sesion.actual.guiaEncuadre, isTrue);
       expect(find.text('Encuadre automático'), findsNothing);
     });
@@ -351,7 +384,7 @@ void main() {
           ));
       expect(Sesion.actual.vozAutomatica, isTrue);
       await tester.pumpWidget(const MaterialApp(home: PantallaCuenta()));
-      await tester.pumpAndSettle();
+      await _esperarBackend(tester);
       expect(find.text('Voz automática'), findsNothing);
 
       await tester.runAsync(() => Sesion.actual.cerrar());
@@ -361,7 +394,7 @@ void main() {
             password: 'secreta123',
           ));
       await tester.pumpWidget(const MaterialApp(home: PantallaCuenta()));
-      await tester.pumpAndSettle();
+      await _esperarBackend(tester);
       expect(find.text('Voz automática'), findsOneWidget);
 
       await tester.tap(find.text('Voz automática'));
@@ -381,6 +414,57 @@ void main() {
       expect(Sesion.actual.vozAutomatica, isTrue);
     });
 
+    void backendSinConfirmar({required bool confirmado}) {
+      backend.responder = (peticion) => switch (peticion.uri.path) {
+            '/usuario/perfil' => _Respuesta(200, {
+                'id': 1,
+                'email': 'ramiro@uade.edu.ar',
+                'nombre': 'Ramiro',
+                'apellido': 'Lanci',
+                'email_confirmado': confirmado,
+              }),
+            '/usuario/confirmacion' => _Respuesta(204, null),
+            _ => _Respuesta(200, {'access_token': 'token-de-prueba'}),
+          };
+    }
+
+    testWidgets('Mi cuenta avisa el email sin confirmar y lo reenvía',
+        (tester) async {
+      tester.view.physicalSize = const Size(800, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final muda = VozMuda();
+      voz = muda;
+      backendSinConfirmar(confirmado: false);
+      await tester.runAsync(() => Sesion.actual.iniciar(
+            email: 'ramiro@uade.edu.ar',
+            password: 'secreta123',
+          ));
+      await tester.pumpWidget(const MaterialApp(home: PantallaCuenta()));
+      await _esperarBackend(tester);
+      expect(find.textContaining('Email sin confirmar'), findsOneWidget);
+
+      await tester.tap(find.text('Reenviar el mail'));
+      await _esperarBackend(tester);
+      expect(backend.ruta, '/usuario/confirmacion');
+      expect(muda.dicho.last, contains('te mandamos el mail de nuevo'));
+    });
+
+    testWidgets('al volver a Mi cuenta ya confirmado, el aviso desaparece',
+        (tester) async {
+      backendSinConfirmar(confirmado: false);
+      await tester.runAsync(() => Sesion.actual.iniciar(
+            email: 'ramiro@uade.edu.ar',
+            password: 'secreta123',
+          ));
+      expect(Sesion.actual.perfil?.emailConfirmado, isFalse);
+      backendSinConfirmar(confirmado: true);
+      await tester.pumpWidget(const MaterialApp(home: PantallaCuenta()));
+      await _esperarBackend(tester);
+      expect(find.textContaining('Email sin confirmar'), findsNothing);
+      expect(find.text('Reenviar el mail'), findsNothing);
+    });
+
     testWidgets('con sesión, Mi cuenta y Mi historial entran sin cartel',
         (tester) async {
       backendConCuenta();
@@ -392,7 +476,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Mi cuenta'));
-      await tester.pumpAndSettle();
+      await _esperarBackend(tester);
       expect(find.text('Tu cuenta necesita una sesión'), findsNothing);
       expect(find.text('El historial necesita una cuenta'), findsNothing);
       expect(find.text('Cerrar sesión'), findsOneWidget);
@@ -456,6 +540,67 @@ void main() {
       expect(Sesion.actual.api.token, isNull);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('alma_token'), isNull);
+    });
+  });
+
+  group('olvidé mi contraseña', () {
+    late _Backend backend;
+
+    setUp(() async {
+      backend = await _Backend.arrancar();
+      backend.responder = (_) => _Respuesta(204, null);
+      Sesion.actual.api = AlmaApi(baseUrl: backend.url);
+    });
+
+    tearDown(() => backend.cerrar());
+
+    Future<void> pedir(WidgetTester tester) async {
+      await tester.pumpWidget(const MaterialApp(
+          home: PantallaOlvideContrasena(email: 'ana@example.com')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mandarme el mail'));
+      await _esperarBackend(tester);
+    }
+
+    testWidgets('trae el email del login y confirma el envío en voz alta',
+        (tester) async {
+      final muda = VozMuda();
+      voz = muda;
+      await pedir(tester);
+      expect(backend.cuerpo, {'email': 'ana@example.com'});
+      expect(find.text(fraseMailEnviado), findsOneWidget);
+      expect(muda.dicho.last, fraseMailEnviado);
+      expect(find.text('Volver a iniciar sesión'), findsOneWidget);
+    });
+
+    testWidgets('con TalkBack lo lee la región viva y no la voz de la app',
+        (tester) async {
+      final muda = VozMuda();
+      voz = muda;
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await pedir(tester);
+      expect(muda.dicho, isEmpty);
+      expect(
+        find.ancestor(
+          of: find.text(fraseMailEnviado),
+          matching: find.byWidgetPredicate(
+              (w) => w is Semantics && (w.properties.liveRegion ?? false)),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('sin arroba no pide nada', (tester) async {
+      voz = VozMuda();
+      await tester.pumpWidget(
+          const MaterialApp(home: PantallaOlvideContrasena(email: 'ana')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mandarme el mail'));
+      await tester.pumpAndSettle();
+      expect(backend.ruta, isNull);
+      expect(find.text('Escribí un email válido.'), findsOneWidget);
     });
   });
 
