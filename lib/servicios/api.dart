@@ -183,6 +183,10 @@ class AlmaApi {
   Future<void> reenviarConfirmacion() =>
       _pedir('POST', '/usuario/confirmacion');
 
+  /// Devuelve un token nuevo para que la sesion no venza.
+  Future<String> renovar() async =>
+      _tokenDe(await _pedir('POST', '/auth/renovar'));
+
   Future<Perfil> perfil() async {
     final cuerpo = await _pedir('GET', '/usuario/perfil');
     return Perfil.desdeJson(cuerpo as Map<String, dynamic>);
