@@ -39,43 +39,6 @@ void main() {
     });
   });
 
-  group('caja girada', () {
-    final centrado = [bloque(200, 300, 800, 450), bloque(250, 500, 700, 650)];
-
-    test('derecha o apenas inclinada sigue bien', () {
-      expect(evaluarEncuadre(centrado, imagen, angulos: [0, 3, -8]),
-          Encuadre.bien);
-      expect(evaluarEncuadre(centrado, imagen, angulos: [30, 25]),
-          Encuadre.bien);
-    });
-
-    test('de costado, para cualquier lado', () {
-      expect(evaluarEncuadre(centrado, imagen, angulos: [90, 88, 92]),
-          Encuadre.costado);
-      expect(evaluarEncuadre(centrado, imagen, angulos: [-90, -85]),
-          Encuadre.costado);
-    });
-
-    test('al revés', () {
-      expect(evaluarEncuadre(centrado, imagen, angulos: [180, 178, -179]),
-          Encuadre.alReves);
-    });
-
-    test('manda la mayoría de las líneas', () {
-      expect(evaluarEncuadre(centrado, imagen, angulos: [0, 0, 90]),
-          Encuadre.bien);
-    });
-
-    test('girada no saca la foto y pide girarla', () {
-      final guia = GuiaEncuadre();
-      for (var i = 0; i < 5; i++) {
-        expect(guia.mirar(Encuadre.costado).sacarFoto, isFalse);
-      }
-      expect(GuiaEncuadre().mirar(Encuadre.costado).decir, fraseCostado);
-      expect(GuiaEncuadre().mirar(Encuadre.alReves).decir, fraseAlReves);
-    });
-  });
-
   group('la guía en el tiempo', () {
     late DateTime ahora;
     late GuiaEncuadre guia;

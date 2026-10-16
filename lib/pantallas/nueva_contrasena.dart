@@ -14,8 +14,8 @@ import 'login.dart';
 import 'olvide_contrasena.dart';
 
 const String fraseEnlaceVencido =
-    'Este enlace ya no sirve. Puede que ya lo hayas usado o que haya pasado '
-    'más de una hora. Pedí un mail nuevo.';
+    'Este enlace ya no sirve. Puede que ya lo hayas usado o que hayan pasado '
+    'más de 10 minutos. Pedí un mail nuevo.';
 const String fraseContrasenaCambiada =
     'Listo, tu contraseña cambió. Ya podés iniciar sesión con la nueva.';
 

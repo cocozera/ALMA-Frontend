@@ -312,11 +312,6 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       final encuadre = evaluarEncuadre(
         [for (final b in texto.blocks) (b.boundingBox, b.text)],
         tam,
-        angulos: [
-          for (final b in texto.blocks)
-            for (final l in b.lines)
-              if (l.angle != null && l.text.trim().length >= 3) l.angle!,
-        ],
       );
       if (!mounted || _procesando) return;
       await _seguir(_guia.mirar(encuadre));
