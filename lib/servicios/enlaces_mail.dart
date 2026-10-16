@@ -4,6 +4,7 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 
 import '../modelos/sesion.dart';
+import '../pantallas/confirmar_email.dart';
 import '../pantallas/nueva_contrasena.dart';
 import 'api.dart';
 import 'voz.dart';
@@ -65,6 +66,8 @@ Future<void> _confirmar(NavigatorState navegador, String token) async {
   try {
     await Sesion.actual.api.confirmarEmail(token);
     await Sesion.actual.refrescarPerfil();
+    // La pantalla de confirmacion ya lo anuncia sola.
+    if (PantallaConfirmarEmail.abierta) return;
     mensaje = fraseEmailConfirmado;
   } on ErrorApi catch (e) {
     mensaje = e.codigo == 410 ? fraseConfirmacionVencida : e.mensaje;

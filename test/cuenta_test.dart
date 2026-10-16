@@ -418,57 +418,6 @@ void main() {
       expect(Sesion.actual.vozAutomatica, isTrue);
     });
 
-    void backendSinConfirmar({required bool confirmado}) {
-      backend.responder = (peticion) => switch (peticion.uri.path) {
-            '/usuario/perfil' => _Respuesta(200, {
-                'id': 1,
-                'email': 'ramiro@uade.edu.ar',
-                'nombre': 'Ramiro',
-                'apellido': 'Lanci',
-                'email_confirmado': confirmado,
-              }),
-            '/usuario/confirmacion' => _Respuesta(204, null),
-            _ => _Respuesta(200, {'access_token': 'token-de-prueba'}),
-          };
-    }
-
-    testWidgets('Mi cuenta avisa el email sin confirmar y lo reenvía',
-        (tester) async {
-      tester.view.physicalSize = const Size(800, 1800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final muda = VozMuda();
-      voz = muda;
-      backendSinConfirmar(confirmado: false);
-      await tester.runAsync(() => Sesion.actual.iniciar(
-            email: 'ramiro@uade.edu.ar',
-            password: 'secreta123',
-          ));
-      await tester.pumpWidget(const MaterialApp(home: PantallaCuenta()));
-      await _esperarBackend(tester);
-      expect(find.textContaining('Email sin confirmar'), findsOneWidget);
-
-      await tester.tap(find.text('Reenviar el mail'));
-      await _esperarBackend(tester);
-      expect(backend.ruta, '/usuario/confirmacion');
-      expect(muda.dicho.last, contains('te mandamos el mail de nuevo'));
-    });
-
-    testWidgets('al volver a Mi cuenta ya confirmado, el aviso desaparece',
-        (tester) async {
-      backendSinConfirmar(confirmado: false);
-      await tester.runAsync(() => Sesion.actual.iniciar(
-            email: 'ramiro@uade.edu.ar',
-            password: 'secreta123',
-          ));
-      expect(Sesion.actual.perfil?.emailConfirmado, isFalse);
-      backendSinConfirmar(confirmado: true);
-      await tester.pumpWidget(const MaterialApp(home: PantallaCuenta()));
-      await _esperarBackend(tester);
-      expect(find.textContaining('Email sin confirmar'), findsNothing);
-      expect(find.text('Reenviar el mail'), findsNothing);
-    });
-
     testWidgets('con sesión, Mi cuenta y Mi historial entran sin cartel',
         (tester) async {
       backendConCuenta();

@@ -10,7 +10,11 @@ import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/campo_texto.dart';
 import '../widgets/tarjeta.dart';
+import 'confirmar_email.dart';
 import 'login.dart';
+
+const String textoCorregirEmail =
+    'Se borró la cuenta. Corregí el email y tocá Crear cuenta de nuevo.';
 
 /// Pantalla para crear cuenta.
 class PantallaCrearCuenta extends StatefulWidget {
@@ -89,12 +93,22 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
         recordar: true,
       );
       if (!mounted) return;
-      anunciar(
-        context,
-        'Cuenta creada. Hola ${Sesion.actual.nombre}. Te mandamos un mail '
-        'para confirmar tu email.',
+      if (!Sesion.actual.faltaConfirmar) {
+        anunciar(context, 'Cuenta creada. Hola ${Sesion.actual.nombre}.');
+        Navigator.of(context).pop(true);
+        return;
+      }
+      final salida = await Navigator.of(context).push<SalidaConfirmacion>(
+        MaterialPageRoute<SalidaConfirmacion>(
+          builder: (_) => const PantallaConfirmarEmail(puedeCorregir: true),
+        ),
       );
-      Navigator.of(context).pop(true);
+      if (!mounted) return;
+      if (salida == SalidaConfirmacion.corregir) {
+        avisar(context, textoCorregirEmail);
+        return;
+      }
+      Navigator.of(context).pop(salida == SalidaConfirmacion.confirmado);
     } on ErrorApi catch (e) {
       if (!mounted) return;
       avisar(

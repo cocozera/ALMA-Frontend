@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -13,6 +14,12 @@ class Sesion {
   AlmaApi api = AlmaApi();
 
   Perfil? _perfil;
+
+  /// Avisa a las pantallas cuando cambian los datos de la cuenta.
+  final ValueNotifier<int> cambios = ValueNotifier<int>(0);
+
+  /// Con sesion pero sin el email confirmado todavia.
+  bool get faltaConfirmar => !(_perfil?.emailConfirmado ?? true);
 
   static const String _claveToken = 'alma_token';
 
@@ -121,6 +128,7 @@ class Sesion {
     if (api.token == null) return;
     try {
       _perfil = await api.perfil();
+      cambios.value++;
     } on ErrorApi {
       return;
     }
