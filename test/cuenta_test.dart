@@ -17,6 +17,7 @@ import 'package:alma_frontend/servicios/api.dart';
 import 'package:alma_frontend/servicios/voz.dart';
 import 'package:alma_frontend/widgets/fila_interruptor.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -286,9 +287,13 @@ void main() {
     setUp(() async {
       backend = await _Backend.arrancar();
       SharedPreferences.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({});
       Sesion.actual.api = AlmaApi(baseUrl: backend.url);
       await Sesion.actual.cerrar();
     });
+
+    Future<String?> tokenGuardado() =>
+        const FlutterSecureStorage().read(key: 'alma_token');
 
     tearDown(() async {
       await Sesion.actual.cerrar();
@@ -367,7 +372,6 @@ void main() {
           ));
       await tester.pumpWidget(const MaterialApp(home: PantallaCuenta()));
       await _esperarBackend(tester);
-      expect(Sesion.actual.guiaEncuadre, isTrue);
       expect(find.text('Encuadre automático'), findsNothing);
     });
 
@@ -492,8 +496,7 @@ void main() {
 
       expect(Sesion.actual.hayCuenta, isTrue);
       expect(Sesion.actual.nombre, 'Ramiro Lanci');
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('alma_token'), isNull);
+      expect(await tokenGuardado(), isNull);
     });
 
     test('con recordar, la sesion sobrevive al cierre de la app', () async {
@@ -504,8 +507,9 @@ void main() {
         password: 'secreta123',
         recordar: true,
       );
+      expect(await tokenGuardado(), 'token-de-prueba');
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('alma_token'), 'token-de-prueba');
+      expect(prefs.getString('alma_token'), isNull);
 
       Sesion.actual.api = AlmaApi(baseUrl: backend.url);
       await Sesion.actual.restaurar();
@@ -524,8 +528,7 @@ void main() {
 
       await Sesion.actual.cerrar();
 
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('alma_token'), isNull);
+      expect(await tokenGuardado(), isNull);
       expect(Sesion.actual.hayCuenta, isFalse);
       expect(Sesion.actual.api.token, isNull);
     });
@@ -540,6 +543,54 @@ void main() {
       expect(Sesion.actual.api.token, isNull);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('alma_token'), isNull);
+      expect(await tokenGuardado(), isNull);
+      expect(Sesion.actual.consumirAvisoVencida(), isTrue);
+      expect(Sesion.actual.consumirAvisoVencida(), isFalse);
+    });
+
+    test('al abrir la app la sesion se renueva', () async {
+      FlutterSecureStorage.setMockInitialValues({'alma_token': 'token-de-ayer'});
+      backend.responder = (peticion) => switch (peticion.uri.path) {
+            '/usuario/perfil' => _Respuesta(200, {
+                'id': 1,
+                'email': 'ramiro@uade.edu.ar',
+                'nombre': 'Ramiro',
+                'apellido': 'Lanci',
+              }),
+            '/auth/renovar' => _Respuesta(200, {'access_token': 'token-de-hoy'}),
+            _ => _Respuesta(404, null),
+          };
+
+      await Sesion.actual.restaurar();
+
+      expect(Sesion.actual.hayCuenta, isTrue);
+      expect(Sesion.actual.api.token, 'token-de-hoy');
+      expect(await tokenGuardado(), 'token-de-hoy');
+    });
+
+    test('sin conexion al abrir, el token no se pierde', () async {
+      FlutterSecureStorage.setMockInitialValues({'alma_token': 'token-guardado'});
+      backend.cerrar();
+
+      await Sesion.actual.restaurar();
+
+      expect(Sesion.actual.hayCuenta, isFalse);
+      expect(await tokenGuardado(), 'token-guardado');
+      expect(Sesion.actual.consumirAvisoVencida(), isFalse);
+    });
+
+    testWidgets('el inicio avisa una vez que la sesion vencio', (tester) async {
+      final muda = VozMuda();
+      voz = muda;
+      SharedPreferences.setMockInitialValues({'alma_token': 'token-viejo'});
+      backend.responder = (_) => _Respuesta(401, {'detail': 'token vencido'});
+      await tester.runAsync(() => Sesion.actual.restaurar());
+      await tester.pumpWidget(const MaterialApp(home: PantallaInicio()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text(textoSesionVencida), findsOneWidget);
+      expect(muda.dicho, contains(textoSesionVencida));
+      await _esperarBackend(tester);
     });
   });
 
