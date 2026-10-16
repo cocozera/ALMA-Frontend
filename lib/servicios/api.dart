@@ -144,6 +144,18 @@ class AlmaApi {
     return _tokenDe(cuerpo);
   }
 
+  /// Pide el mail para cambiar la contraseña.
+  Future<void> olvideContrasena(String email) => _pedir(
+        'POST',
+        '/auth/olvide',
+        conToken: false,
+        json: {'email': email},
+      );
+
+  /// Vuelve a mandar el mail para confirmar el email.
+  Future<void> reenviarConfirmacion() =>
+      _pedir('POST', '/usuario/confirmacion');
+
   Future<Perfil> perfil() async {
     final cuerpo = await _pedir('GET', '/usuario/perfil');
     return Perfil.desdeJson(cuerpo as Map<String, dynamic>);

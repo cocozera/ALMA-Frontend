@@ -3,6 +3,9 @@ library;
 import 'identificacion.dart';
 import 'reporte.dart';
 
+/// El backend no acepta contraseñas de mas de 72 bytes.
+const int largoMaximoContrasena = 72;
+
 class Perfil {
   const Perfil({
     required this.id,
@@ -10,6 +13,7 @@ class Perfil {
     required this.nombre,
     required this.apellido,
     this.rol = 'usuario',
+    this.emailConfirmado = true,
   });
 
   final int id;
@@ -18,6 +22,9 @@ class Perfil {
   final String apellido;
 
   final String rol;
+
+  /// Si el backend no lo informa se da por confirmado, para no avisar de mas.
+  final bool emailConfirmado;
 
   bool get esAdmin => rol == 'admin';
 
@@ -32,6 +39,7 @@ class Perfil {
       nombre: json['nombre'] as String? ?? '',
       apellido: json['apellido'] as String? ?? '',
       rol: json['rol'] as String? ?? 'usuario',
+      emailConfirmado: json['email_confirmado'] as bool? ?? true,
     );
   }
 }

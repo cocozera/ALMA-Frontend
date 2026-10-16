@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../diseno/tema.dart';
+import '../modelos/cuenta.dart';
 import '../modelos/sesion.dart';
 import '../servicios/api.dart';
 import '../servicios/voz.dart';
@@ -40,6 +43,9 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
     if (!_email.text.contains('@')) return 'Escribí un email válido.';
     if (_contrasena.text.length < 6) {
       return 'La contraseña necesita al menos 6 caracteres.';
+    }
+    if (utf8.encode(_contrasena.text).length > largoMaximoContrasena) {
+      return 'La contraseña es demasiado larga.';
     }
     return null;
   }
@@ -83,7 +89,11 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
         recordar: true,
       );
       if (!mounted) return;
-      anunciar(context, 'Cuenta creada. Hola ${Sesion.actual.nombre}.');
+      anunciar(
+        context,
+        'Cuenta creada. Hola ${Sesion.actual.nombre}. Te mandamos un mail '
+        'para confirmar tu email.',
+      );
       Navigator.of(context).pop(true);
     } on ErrorApi catch (e) {
       if (!mounted) return;

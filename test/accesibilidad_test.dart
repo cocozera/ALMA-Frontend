@@ -2,6 +2,7 @@ import 'package:alma_frontend/main.dart';
 import 'package:alma_frontend/modelos/identificacion.dart';
 import 'package:alma_frontend/pantallas/crear_cuenta.dart';
 import 'package:alma_frontend/pantallas/login.dart';
+import 'package:alma_frontend/pantallas/olvide_contrasena.dart';
 import 'package:alma_frontend/pantallas/resultado.dart';
 import 'package:alma_frontend/servicios/estado_servicio.dart';
 import 'package:alma_frontend/servicios/voz.dart';
@@ -49,6 +50,11 @@ void main() {
 
   testWidgets('crear cuenta', (tester) async {
     await abrir(tester, const PantallaCrearCuenta());
+    await cumpleGuias(tester);
+  });
+
+  testWidgets('olvidé mi contraseña', (tester) async {
+    await abrir(tester, const PantallaOlvideContrasena());
     await cumpleGuias(tester);
   });
 

@@ -8,10 +8,7 @@ import '../widgets/botones.dart';
 import '../widgets/campo_texto.dart';
 import '../widgets/tarjeta.dart';
 import 'crear_cuenta.dart';
-
-const String _sinRecuperacion =
-    'Todavía no se puede recuperar la contraseña desde la aplicación. '
-    'Por ahora, si no la recordás hay que crear otra cuenta.';
+import 'olvide_contrasena.dart';
 
 /// Pantalla de inicio de sesion.
 class PantallaLogin extends StatefulWidget {
@@ -88,6 +85,14 @@ class _PantallaLoginState extends State<PantallaLogin> {
     }
   }
 
+  void _olvide() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaOlvideContrasena(email: _email.text.trim()),
+      ),
+    );
+  }
+
   Future<void> _crearCuenta() async {
     final creo = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(builder: (_) => const PantallaCrearCuenta()),
@@ -140,9 +145,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
                     onEnviar: _enviando ? null : _entrar,
                   ),
                   const SizedBox(height: MedidasAlma.separacion),
-                  _OlvideContrasena(
-                    onTap: () => avisar(context, _sinRecuperacion),
-                  ),
+                  _OlvideContrasena(onTap: _enviando ? null : _olvide),
                 ],
               ),
             ),
@@ -196,13 +199,14 @@ class _PantallaLoginState extends State<PantallaLogin> {
 class _OlvideContrasena extends StatelessWidget {
   const _OlvideContrasena({required this.onTap});
 
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Olvidé mi contraseña. $_sinRecuperacion',
+      label: 'Olvidé mi contraseña. Te mandamos un mail para elegir una '
+          'nueva.',
       excludeSemantics: true,
       child: Material(
         color: ColoresAlma.franja,
