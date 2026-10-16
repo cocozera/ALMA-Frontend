@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
 import '../modelos/cuenta.dart';
@@ -99,12 +100,47 @@ class VozMuda implements SalidaHablada {
 
 SalidaHablada voz = VozDelSistema();
 
-void anunciar(BuildContext contexto, String texto, {bool automatico = false}) {
-  if (automatico &&
-      (vozAutomaticaSilenciada ||
-          (MediaQuery.maybeAccessibleNavigationOf(contexto) ?? false))) {
+/// Frases que se le pasan a TalkBack cuando esta prendido.
+abstract interface class SalidaLector {
+  void decir(BuildContext contexto, String texto);
+}
+
+class LectorDelSistema implements SalidaLector {
+  @override
+  void decir(BuildContext contexto, String texto) {
+    if (texto.trim().isEmpty) return;
+    SemanticsService.sendAnnouncement(
+        View.of(contexto), texto, TextDirection.ltr);
+  }
+}
+
+/// Lector que anota lo que recibe, para las pruebas.
+class LectorMudo implements SalidaLector {
+  final List<String> dicho = [];
+
+  @override
+  void decir(BuildContext contexto, String texto) => dicho.add(texto);
+}
+
+SalidaLector lector = LectorDelSistema();
+
+bool conLector(BuildContext contexto) =>
+    MediaQuery.maybeAccessibleNavigationOf(contexto) ?? false;
+
+/// Dice una frase con una sola voz: con TalkBack prendido habla TalkBack.
+/// Lo automatico ya le llega a TalkBack por carteles y regiones vivas, salvo
+/// que se pida mandarlo igual con alLector.
+void anunciar(
+  BuildContext contexto,
+  String texto, {
+  bool automatico = false,
+  bool alLector = false,
+}) {
+  if (conLector(contexto)) {
+    if (!automatico || alLector) lector.decir(contexto, texto);
     return;
   }
+  if (automatico && vozAutomaticaSilenciada) return;
   _ultimaFrase = DateTime.now();
   voz.hablar(texto);
 }

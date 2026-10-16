@@ -56,10 +56,12 @@ class _PantallaResultadoState extends State<PantallaResultado> {
     );
   }
 
+  // Con TalkBack el resultado tambien se dice entero al abrir.
   void _escuchar({bool automatico = false}) => anunciar(
         context,
         textoDeResultado(widget.identificacion),
         automatico: automatico,
+        alLector: true,
       );
 
   CampoReporte? _reporte;

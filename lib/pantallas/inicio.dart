@@ -6,6 +6,7 @@ import '../servicios/actualizacion.dart';
 import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import 'captura.dart';
+import 'confirmar_email.dart';
 import 'crear_cuenta.dart';
 import 'cuenta.dart';
 import 'historial.dart';
@@ -30,9 +31,15 @@ class _PantallaInicioState extends State<PantallaInicio> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (Sesion.actual.consumirAvisoVencida()) {
         avisar(context, textoSesionVencida);
+      }
+      // Con la cuenta sin confirmar, primero la confirmacion.
+      if (Sesion.actual.faltaConfirmar) {
+        await pedirConfirmacion(context);
+        if (!mounted) return;
+        setState(() {});
       }
       ofrecerActualizacion(context);
     });
