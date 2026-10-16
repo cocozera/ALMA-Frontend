@@ -7,6 +7,7 @@ import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/campo_texto.dart';
 import '../widgets/tarjeta.dart';
+import 'confirmar_email.dart';
 import 'crear_cuenta.dart';
 import 'olvide_contrasena.dart';
 
@@ -74,6 +75,11 @@ class _PantallaLoginState extends State<PantallaLogin> {
         recordar: true,
       );
       if (!mounted) return;
+      if (Sesion.actual.faltaConfirmar) {
+        final conCuenta = await pedirConfirmacion(context);
+        if (mounted) Navigator.of(context).pop(conCuenta);
+        return;
+      }
       anunciar(context, 'Sesión iniciada. Hola ${Sesion.actual.nombre}.');
       Navigator.of(context).pop(true);
     } on ErrorApi catch (e) {

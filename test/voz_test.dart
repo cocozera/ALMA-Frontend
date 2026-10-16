@@ -9,10 +9,13 @@ import 'package:flutter_test/flutter_test.dart';
 /// Voz de la app junto con el lector de pantalla.
 void main() {
   late VozMuda dicha;
+  late LectorMudo talkback;
 
   setUp(() {
     dicha = VozMuda();
     voz = dicha;
+    talkback = LectorMudo();
+    lector = talkback;
   });
 
   Identificacion identificacion() => Identificacion(
@@ -59,23 +62,54 @@ void main() {
     expect(dicha.dicho, ['Marca Ibuprofeno, dosis 600 miligramos.']);
   });
 
-  testWidgets('con lector de pantalla, la app no se encima al abrir', (
+  testWidgets('con TalkBack, el resultado entero lo dice TalkBack al abrir', (
     tester,
   ) async {
     await abrirResultado(tester, conLector: true);
 
     expect(dicha.dicho, isEmpty);
+    expect(talkback.dicho, ['Marca Ibuprofeno, dosis 600 miligramos.']);
   });
 
-  testWidgets('"Escuchar otra vez" habla igual con el lector prendido', (
-    tester,
-  ) async {
+  testWidgets('con TalkBack, "Escuchar otra vez" lo dice TalkBack, sin otra voz',
+      (tester) async {
     await abrirResultado(tester, conLector: true);
+    talkback.dicho.clear();
 
     await tester.tap(find.text('Escuchar otra vez'));
     await tester.pump();
 
-    expect(dicha.dicho, ['Marca Ibuprofeno, dosis 600 miligramos.']);
+    expect(dicha.dicho, isEmpty);
+    expect(talkback.dicho, ['Marca Ibuprofeno, dosis 600 miligramos.']);
+  });
+
+  testWidgets('sin TalkBack nada va al lector', (tester) async {
+    await abrirResultado(tester, conLector: false);
+    await tester.tap(find.text('Escuchar otra vez'));
+    await tester.pump();
+
+    expect(talkback.dicho, isEmpty);
+    expect(dicha.dicho.length, 2);
+  });
+
+  testWidgets('con TalkBack, los botones Escuchar de los formularios van a '
+      'TalkBack y la presentación automática no se repite', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (contexto) => MediaQuery(
+          data: MediaQuery.of(contexto).copyWith(accessibleNavigation: true),
+          child: const PantallaLogin(),
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(talkback.dicho, isEmpty);
+
+    await tester.tap(find.text('Escuchar el formulario'));
+    await tester.pump();
+
+    expect(dicha.dicho, isEmpty);
+    expect(talkback.dicho.single, startsWith('Iniciar sesión. Dos campos'));
   });
 
   testWidgets('iniciar sesión y crear cuenta se presentan al abrirse',

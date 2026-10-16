@@ -124,7 +124,8 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       _debeDesespejar = kIsWeb
           ? elegida.lensDirection != CameraLensDirection.back
           : elegida.lensDirection == CameraLensDirection.front;
-      _guiaActiva = _guiaDisponible && Sesion.actual.guiaEncuadre;
+      // Arranca siempre en automatico; el boton Auto vale solo para esta vez.
+      _guiaActiva = _guiaDisponible;
       final controlador = CameraController(
         elegida,
         ResolutionPreset.medium,
@@ -189,8 +190,6 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     final c = _camara;
     if (c == null || _procesando) return;
     final prender = !_guiaActiva;
-    await Sesion.actual.cambiarGuiaEncuadre(prendida: prender);
-    if (!mounted) return;
     setState(() => _guiaActiva = prender);
     if (prender) {
       await _arrancarGuia(c);
@@ -313,6 +312,11 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       final encuadre = evaluarEncuadre(
         [for (final b in texto.blocks) (b.boundingBox, b.text)],
         tam,
+        angulos: [
+          for (final b in texto.blocks)
+            for (final l in b.lines)
+              if (l.angle != null && l.text.trim().length >= 3) l.angle!,
+        ],
       );
       if (!mounted || _procesando) return;
       await _seguir(_guia.mirar(encuadre));

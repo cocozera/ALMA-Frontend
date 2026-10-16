@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../servicios/api.dart';
@@ -13,23 +15,31 @@ class Sesion {
 
   Perfil? _perfil;
 
+  /// Avisa a las pantallas cuando cambian los datos de la cuenta.
+  final ValueNotifier<int> cambios = ValueNotifier<int>(0);
+
+  /// Con sesion pero sin el email confirmado todavia.
+  bool get faltaConfirmar => !(_perfil?.emailConfirmado ?? true);
+
   static const String _claveToken = 'alma_token';
+
+  /// El token va cifrado con el almacen de claves de Android.
+  static const FlutterSecureStorage _seguro = FlutterSecureStorage();
+
+  bool _sesionVencida = false;
+
+  /// Avisa una sola vez que la sesion recordada vencio.
+  bool consumirAvisoVencida() {
+    final vencida = _sesionVencida;
+    _sesionVencida = false;
+    return vencida;
+  }
 
   static const String _claveVozAdmin = 'alma_voz_automatica_admin';
 
-  static const String _claveGuia = 'alma_guia_encuadre';
-
   static const String _claveAvisoGuia = 'alma_aviso_guia_visto';
 
-  bool guiaEncuadre = true;
-
   bool avisoGuiaPendiente = true;
-
-  Future<void> cambiarGuiaEncuadre({required bool prendida}) async {
-    guiaEncuadre = prendida;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_claveGuia, prendida);
-  }
 
   /// El aviso de la guia se da una sola vez por telefono.
   Future<void> marcarAvisoGuia() async {
@@ -67,10 +77,9 @@ class Sesion {
   Future<void> restaurar() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      guiaEncuadre = prefs.getBool(_claveGuia) ?? true;
       avisoGuiaPendiente = !(prefs.getBool(_claveAvisoGuia) ?? false);
     } catch (_) {
-      guiaEncuadre = true;
+      avisoGuiaPendiente = true;
     }
     final guardado = await _leerToken();
     if (guardado == null) return;
@@ -78,10 +87,15 @@ class Sesion {
     try {
       _perfil = await api.perfil();
       await _aplicarVoz();
-    } on ErrorApi {
+    } on ErrorApi catch (e) {
       api.token = null;
+      // Sin conexion el token se guarda para la proxima vez.
+      if (!e.sesionVencida) return;
+      _sesionVencida = true;
       await _olvidarToken();
+      return;
     }
+    await _renovar();
   }
 
   Future<void> registrar({
@@ -114,6 +128,7 @@ class Sesion {
     if (api.token == null) return;
     try {
       _perfil = await api.perfil();
+      cambios.value++;
     } on ErrorApi {
       return;
     }
@@ -152,17 +167,35 @@ class Sesion {
     }
   }
 
-  Future<String?> _leerToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_claveToken);
+  /// Mientras se use la app la sesion no vence.
+  Future<void> _renovar() async {
+    try {
+      final nuevo = await api.renovar();
+      api.token = nuevo;
+      await _guardarToken(nuevo);
+    } on ErrorApi {
+      return;
+    }
   }
 
-  Future<void> _guardarToken(String token) async {
+  Future<String?> _leerToken() async {
+    final guardado = await _seguro.read(key: _claveToken);
+    if (guardado != null) return guardado;
+    // Las versiones anteriores lo guardaban sin cifrar.
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_claveToken, token);
+    final viejo = prefs.getString(_claveToken);
+    if (viejo != null) {
+      await _seguro.write(key: _claveToken, value: viejo);
+      await prefs.remove(_claveToken);
+    }
+    return viejo;
   }
+
+  Future<void> _guardarToken(String token) =>
+      _seguro.write(key: _claveToken, value: token);
 
   Future<void> _olvidarToken() async {
+    await _seguro.delete(key: _claveToken);
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_claveToken);
   }
