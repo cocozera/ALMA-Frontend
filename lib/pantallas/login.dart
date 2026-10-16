@@ -12,14 +12,17 @@ import 'olvide_contrasena.dart';
 
 /// Pantalla de inicio de sesion.
 class PantallaLogin extends StatefulWidget {
-  const PantallaLogin({super.key});
+  const PantallaLogin({super.key, this.email = ''});
+
+  final String email;
 
   @override
   State<PantallaLogin> createState() => _PantallaLoginState();
 }
 
 class _PantallaLoginState extends State<PantallaLogin> {
-  final TextEditingController _email = TextEditingController();
+  late final TextEditingController _email =
+      TextEditingController(text: widget.email);
   final TextEditingController _contrasena = TextEditingController();
   bool _enviando = false;
 
