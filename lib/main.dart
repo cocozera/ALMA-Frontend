@@ -5,6 +5,7 @@ import 'modelos/sesion.dart';
 import 'pantallas/inicio.dart';
 import 'pantallas/onboarding.dart';
 import 'servicios/api.dart';
+import 'servicios/enlaces_mail.dart';
 import 'servicios/estado_servicio.dart';
 import 'servicios/voz.dart';
 import 'widgets/fuera_de_servicio.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
   final avisosVistos = await PantallaOnboarding.yaVisto();
   runApp(AlmaApp(estado: estado, mostrarAvisos: !avisosVistos));
   estado.verificar();
+  escucharEnlaces();
 }
 
 final CortarVozAlNavegar _cortarVoz = CortarVozAlNavegar();
@@ -37,6 +39,7 @@ class AlmaApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'ALMA',
+      navigatorKey: navegador,
       theme: temaAlma(),
       home: mostrarAvisos ? const PantallaOnboarding() : const PantallaInicio(),
       navigatorObservers: [_cortarVoz],

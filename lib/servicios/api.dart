@@ -152,6 +152,33 @@ class AlmaApi {
         json: {'email': email},
       );
 
+  /// Confirma el email con el enlace del mail.
+  Future<void> confirmarEmail(String token) => _pedir(
+        'POST',
+        '/auth/confirmar',
+        conToken: false,
+        json: {'token': token},
+      );
+
+  /// Devuelve el email de la cuenta si el enlace todavia sirve.
+  Future<String> enlaceContrasenaVigente(String token) async {
+    final cuerpo = await _pedir(
+      'POST',
+      '/auth/contrasena/vigente',
+      conToken: false,
+      json: {'token': token},
+    );
+    return (cuerpo as Map<String, dynamic>)['email'] as String? ?? '';
+  }
+
+  /// Guarda la contraseña nueva elegida desde el enlace del mail.
+  Future<void> nuevaContrasena(String token, String password) => _pedir(
+        'POST',
+        '/auth/contrasena',
+        conToken: false,
+        json: {'token': token, 'password': password},
+      );
+
   /// Vuelve a mandar el mail para confirmar el email.
   Future<void> reenviarConfirmacion() =>
       _pedir('POST', '/usuario/confirmacion');
