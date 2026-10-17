@@ -35,8 +35,6 @@ class ErrorApi implements Exception {
 
   bool get yaExiste => codigo == 409;
 
-  bool get sinPersistencia => codigo == 503;
-
   @override
   String toString() => mensaje;
 }

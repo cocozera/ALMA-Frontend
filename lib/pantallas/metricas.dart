@@ -154,7 +154,9 @@ class _PantallaMetricasState extends State<PantallaMetricas> {
                         estilo: p == _periodo
                             ? EstiloBoton.primario
                             : EstiloBoton.secundario,
-                        alto: 52,
+                        // Icono arriba: en un tercio del ancho no entra al costado.
+                        forma: FormaBoton.columna,
+                        alto: 64,
                         estiloTexto: EstilosAlma.botonMini,
                         onPressed: _cargando ? null : () => _elegir(p),
                         semantica: p == _periodo
