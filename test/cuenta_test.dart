@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:alma_frontend/diseno/tema.dart';
 import 'package:alma_frontend/modelos/cuenta.dart';
 import 'package:alma_frontend/modelos/identificacion.dart';
 import 'package:alma_frontend/modelos/metricas.dart';
@@ -17,6 +17,7 @@ import 'package:alma_frontend/servicios/api.dart';
 import 'package:alma_frontend/servicios/voz.dart';
 import 'package:alma_frontend/widgets/fila_interruptor.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -253,7 +254,7 @@ void main() {
       await expectLater(
         api.escaneos(),
         throwsA(isA<ErrorApi>()
-            .having((e) => e.sinPersistencia, 'sinPersistencia', isTrue)),
+            .having((e) => e.codigo, 'codigo', 503)),
       );
     });
 
@@ -832,6 +833,18 @@ void main() {
       await _esperarBackend(tester);
 
       expect(find.text('Completos y sin reporte'), findsOneWidget);
+      // Los botones de periodo entran en una sola linea en un equipo chico.
+      final lexend = FontLoader('Lexend');
+      for (final peso in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+        lexend.addFont(rootBundle.load('assets/fuentes/Lexend-$peso.ttf'));
+      }
+      await tester.runAsync(lexend.load);
+      await tester.pumpAndSettle();
+      for (final texto in ['Todo', '30 días', '7 días']) {
+        final alto = tester.getSize(find.text(texto)).height;
+        expect(alto, lessThan(2 * EstilosAlma.botonMini.fontSize!),
+            reason: texto);
+      }
       expect(find.text('1 (33.3 %)'), findsWidgets);
       await tester.scrollUntilVisible(find.text('IBUPIRAC'), 200);
       expect(find.text('1 de 2 (50 %)'), findsOneWidget);
