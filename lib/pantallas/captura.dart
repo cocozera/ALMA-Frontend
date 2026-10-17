@@ -28,6 +28,11 @@ bool _guiaCompletaDicha = false;
 @visibleForTesting
 void reiniciarGuiaCamara() => _guiaCompletaDicha = false;
 
+const String fraseFotoSacada = 'Listo, saqué la foto. Leyendo el envase.';
+
+/// Cada cuanto vuelve a enfocar sola mientras ve texto.
+const Duration intervaloEnfoque = Duration(milliseconds: 2500);
+
 /// Lo que se dice al abrir la camara.
 String textoAperturaCamara({required bool primeraVez, bool automatico = false}) {
   if (!primeraVez) return 'Cámara lista.';
@@ -75,6 +80,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
   bool _guiaActiva = false;
   bool _analizando = false;
   DateTime _ultimoAnalisis = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _ultimoEnfoque = DateTime.fromMillisecondsSinceEpoch(0);
 
   bool get _guiaDisponible =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -124,8 +130,8 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       _debeDesespejar = kIsWeb
           ? elegida.lensDirection != CameraLensDirection.back
           : elegida.lensDirection == CameraLensDirection.front;
-      // Arranca siempre en automatico; el boton Auto vale solo para esta vez.
-      _guiaActiva = _guiaDisponible;
+      // Lo elegido con el boton Auto se mantiene hasta cerrar la app.
+      _guiaActiva = _guiaDisponible && Sesion.actual.fotoAutomatica;
       final controlador = CameraController(
         elegida,
         ResolutionPreset.medium,
@@ -190,6 +196,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     final c = _camara;
     if (c == null || _procesando) return;
     final prender = !_guiaActiva;
+    Sesion.actual.fotoAutomatica = prender;
     setState(() => _guiaActiva = prender);
     if (prender) {
       await _arrancarGuia(c);
@@ -314,11 +321,26 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
         tam,
       );
       if (!mounted || _procesando) return;
+      // Re-enfoca mientras se acomoda la caja, nunca justo antes de la foto.
+      if (encuadre == Encuadre.lejos || encuadre == Encuadre.cerca) {
+        _enfocarSola(c, ahora);
+      }
       await _seguir(_guia.mirar(encuadre));
     } catch (_) {
     } finally {
       _analizando = false;
     }
+  }
+
+  /// Con texto a la vista vuelve a buscar foco cada tanto, sin avisar.
+  void _enfocarSola(CameraController c, DateTime ahora) {
+    if (ahora.difference(_ultimoEnfoque) < intervaloEnfoque) return;
+    _ultimoEnfoque = ahora;
+    final punto = _puntoFoco ?? const Offset(0.5, 0.5);
+    _probar(() async {
+      await c.setFocusMode(FocusMode.auto);
+      if (c.value.focusPointSupported) await c.setFocusPoint(punto);
+    });
   }
 
   Future<void> _seguir(Indicacion indicacion) async {
@@ -343,6 +365,10 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     await HapticFeedback.mediumImpact();
     try {
       final foto = await camara.takePicture();
+      // Apenas sale la foto, el visor se congela y se avisa.
+      await _probar(camara.pausePreview);
+      await HapticFeedback.heavyImpact();
+      _decir(fraseFotoSacada);
       var bytes = await foto.readAsBytes();
       var nombre = foto.name.isNotEmpty ? foto.name : 'captura.jpg';
       var tipo = foto.mimeType ?? 'image/jpeg';
@@ -391,6 +417,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     } finally {
       final c = _camara;
       if (c != null) {
+        if (c.value.isPreviewPaused) await _probar(c.resumePreview);
         await _probar(() => c.setFocusMode(FocusMode.auto));
         await _probar(() => c.setExposureMode(ExposureMode.auto));
         if (_guiaActiva) await _arrancarGuia(c);

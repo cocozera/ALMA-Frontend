@@ -8,6 +8,7 @@ import '../opciones.dart';
 import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/tarjeta.dart';
+import '../widgets/texto_ajustado.dart';
 import 'reporte.dart';
 
 ({Color color, IconData icono}) _presentacion(EstadoLectura estado) {
@@ -306,9 +307,9 @@ class _TarjetaCampo extends StatelessWidget {
           children: [
             Text(etiqueta, style: EstilosAlma.etiqueta),
             const SizedBox(height: 2),
-            Text(
+            TextoAjustado(
               leido ? valor : motivo.texto,
-              style: leido
+              estilo: leido
                   ? estiloValor
                   : EstilosAlma.valorMedio.copyWith(
                       fontStyle: FontStyle.italic,

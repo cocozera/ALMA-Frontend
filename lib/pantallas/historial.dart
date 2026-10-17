@@ -9,6 +9,7 @@ import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/dialogo_opciones.dart';
 import '../widgets/tarjeta.dart';
+import '../widgets/texto_ajustado.dart';
 import 'captura.dart';
 import 'reporte.dart';
 
@@ -380,7 +381,7 @@ class _TarjetaEscaneo extends StatelessWidget {
               children: [
                 Text(horaDe(escaneo.fecha), style: EstilosAlma.etiqueta),
                 const SizedBox(height: 2),
-                Text(titulo, style: EstilosAlma.itemHistorial),
+                TextoAjustado(titulo, estilo: EstilosAlma.itemHistorial),
                 if (droga != null) _Dato('Principio activo', droga),
                 if (escaneo.dosis != null) _Dato('Dosis', escaneo.dosis!),
                 if (dosisSinConfirmar)

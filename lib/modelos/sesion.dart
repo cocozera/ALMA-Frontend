@@ -41,6 +41,9 @@ class Sesion {
 
   bool avisoGuiaPendiente = true;
 
+  /// Encuadre automatico elegido con el boton Auto; dura hasta cerrar la app.
+  bool fotoAutomatica = true;
+
   /// El aviso de la guia se da una sola vez por telefono.
   Future<void> marcarAvisoGuia() async {
     avisoGuiaPendiente = false;
