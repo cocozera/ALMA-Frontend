@@ -164,6 +164,14 @@ class EstilosAlma {
     height: 1.1,
   );
 
+  /// Titulo de cada dia en el historial.
+  static const TextStyle tituloSeccion = TextStyle(
+    fontFamily: familiaAlma,
+    fontSize: 18,
+    fontWeight: FontWeight.bold,
+    color: ColoresAlma.navy,
+  );
+
   static const TextStyle detalleHistorial = TextStyle(
     fontFamily: familiaAlma,
     fontSize: 17,
@@ -243,7 +251,8 @@ class MedidasAlma {
   static const double altoCampo = 58;
   static const double altoFranja = 52;
 
-  static const double altoVisor = 340;
+  // Tope del visor; en pantallas chicas se achica solo.
+  static const double altoVisor = 460;
 
   static const double altoLogo = 44;
 
