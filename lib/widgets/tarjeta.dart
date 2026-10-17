@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../diseno/tema.dart';
+import 'texto_ajustado.dart';
 
 /// Tarjeta blanca con borde celeste.
 class TarjetaAlma extends StatelessWidget {
@@ -61,7 +62,7 @@ class TarjetaDato extends StatelessWidget {
           children: [
             Text(etiqueta, style: EstilosAlma.etiqueta),
             const SizedBox(height: 2),
-            Text(valor, style: estiloValor),
+            TextoAjustado(valor, estilo: estiloValor),
           ],
         ),
       ),
