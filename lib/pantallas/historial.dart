@@ -311,7 +311,17 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
       child: ListView(
         padding: relleno,
         children: [
-          for (final escaneo in _escaneos) ...[
+          for (final (i, escaneo) in _escaneos.indexed) ...[
+            // Un titulo por dia, que TalkBack reconoce como encabezado.
+            if (i == 0 || diaDe(escaneo.fecha) != diaDe(_escaneos[i - 1].fecha))
+              Padding(
+                padding: EdgeInsets.only(bottom: 10, top: i == 0 ? 0 : 8),
+                child: Semantics(
+                  header: true,
+                  child: Text(diaDe(escaneo.fecha),
+                      style: EstilosAlma.tituloSeccion),
+                ),
+              ),
             _TarjetaEscaneo(
               escaneo: escaneo,
               onOpciones: () => _opciones(escaneo),
@@ -338,7 +348,7 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
 String _tituloDe(Escaneo escaneo) =>
     escaneo.marca ?? escaneo.droga ?? 'No se pudo leer';
 
-/// Item del historial.
+/// Item del historial: cada dato en su renglon y los botones con palabra.
 class _TarjetaEscaneo extends StatelessWidget {
   const _TarjetaEscaneo({required this.escaneo, required this.onOpciones});
 
@@ -355,62 +365,69 @@ class _TarjetaEscaneo extends StatelessWidget {
     final reporte = escaneo.reporte;
     final reportado =
         reporte == null ? '' : ' Reportaste un error en esta lectura.';
-    final detalle = [
-      if (escaneo.marca != null) escaneo.droga,
-      escaneo.dosis,
-    ].whereType<String>().join(' · ');
+    final droga = escaneo.marca != null ? escaneo.droga : null;
 
     return TarjetaAlma(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      hijo: Row(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Semantics(
-              label: '${_fechaRelativa(escaneo.fecha)}. $resumen$reportado',
-              excludeSemantics: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _fechaRelativa(escaneo.fecha),
-                    style: EstilosAlma.etiqueta,
+          Semantics(
+            label: '${horaDe(escaneo.fecha)}. $resumen$reportado',
+            excludeSemantics: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(horaDe(escaneo.fecha), style: EstilosAlma.etiqueta),
+                const SizedBox(height: 2),
+                Text(titulo, style: EstilosAlma.itemHistorial),
+                if (droga != null) _Dato('Principio activo', droga),
+                if (escaneo.dosis != null) _Dato('Dosis', escaneo.dosis!),
+                if (dosisSinConfirmar)
+                  const _Estado(
+                    icono: Icons.info_outline,
+                    texto: 'Dosis sin confirmar',
+                    color: ColoresAlma.grisCampo,
                   ),
-                  const SizedBox(height: 2),
-                  Text(titulo, style: EstilosAlma.itemHistorial),
-                  if (detalle.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(detalle, style: EstilosAlma.detalleHistorial),
-                  ],
-                  if (dosisSinConfirmar) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      'Dosis sin confirmar',
-                      style: EstilosAlma.subtitulo,
-                    ),
-                  ],
-                  if (reporte != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      'Reportado como error',
-                      style: EstilosAlma.subtitulo
-                          .copyWith(color: ColoresAlma.rojo),
-                    ),
-                  ],
-                ],
-              ),
+                if (reporte != null)
+                  const _Estado(
+                    icono: Icons.flag_outlined,
+                    texto: 'Reportado como error',
+                    color: ColoresAlma.rojo,
+                  ),
+              ],
             ),
           ),
-          const SizedBox(width: 14),
-          BotonCircular(
-            icono: Icons.volume_up,
-            onPressed: () => anunciar(context, resumen),
-            semantica: 'Escuchar $titulo.',
-          ),
-          const SizedBox(width: 10),
-          BotonCircular(
-            icono: Icons.more_horiz,
-            onPressed: onOpciones,
-            semantica: 'Opciones de $titulo: reportar un error o borrarlo.',
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: BotonAlma(
+                  texto: 'Escuchar',
+                  icono: Icons.volume_up,
+                  estilo: EstiloBoton.secundarioAzul,
+                  forma: FormaBoton.filaCentrada,
+                  alto: 52,
+                  estiloTexto: EstilosAlma.botonMini,
+                  onPressed: () => anunciar(context, resumen),
+                  semantica: 'Escuchar $titulo.',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: BotonAlma(
+                  texto: 'Opciones',
+                  icono: Icons.more_horiz,
+                  estilo: EstiloBoton.secundario,
+                  forma: FormaBoton.filaCentrada,
+                  alto: 52,
+                  estiloTexto: EstilosAlma.botonMini,
+                  onPressed: onOpciones,
+                  semantica:
+                      'Opciones de $titulo: reportar un error o borrarlo.',
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -418,20 +435,75 @@ class _TarjetaEscaneo extends StatelessWidget {
   }
 }
 
-/// Fecha como Hoy, Ayer o dia y mes.
-String _fechaRelativa(DateTime? fecha) {
+/// Un dato con su nombre adelante, en un renglon propio.
+class _Dato extends StatelessWidget {
+  const _Dato(this.nombre, this.valor);
+
+  final String nombre;
+  final String valor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text.rich(
+        TextSpan(children: [
+          TextSpan(text: '$nombre: ', style: EstilosAlma.etiqueta),
+          TextSpan(text: valor, style: EstilosAlma.detalleHistorial),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Estado con icono ademas de color, para no depender solo del color.
+class _Estado extends StatelessWidget {
+  const _Estado({required this.icono, required this.texto, required this.color});
+
+  final IconData icono;
+  final String texto;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        children: [
+          Icon(icono, size: 18, color: color),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(texto, style: EstilosAlma.subtitulo.copyWith(color: color)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dia del escaneo: Hoy, Ayer o el dia y el mes.
+String diaDe(DateTime? fecha) {
   if (fecha == null) return 'Sin fecha';
   const meses = [
-    'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-    'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+    'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
+    'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
   ];
   final local = fecha.toLocal();
-  final hora = '${local.hour}:${local.minute.toString().padLeft(2, '0')}';
   final ahora = DateTime.now();
   final dia = DateTime(local.year, local.month, local.day);
   final hoy = DateTime(ahora.year, ahora.month, ahora.day);
   final diferencia = hoy.difference(dia).inDays;
-  if (diferencia == 0) return 'Hoy, $hora';
-  if (diferencia == 1) return 'Ayer, $hora';
-  return '${local.day} ${meses[local.month - 1]}, $hora';
+  if (diferencia == 0) return 'Hoy';
+  if (diferencia == 1) return 'Ayer';
+  final mes = meses.elementAt(local.month - 1);
+  return local.year == ahora.year
+      ? '${local.day} de $mes'
+      : '${local.day} de $mes de ${local.year}';
+}
+
+/// Hora del escaneo, como 10:12.
+String horaDe(DateTime? fecha) {
+  if (fecha == null) return 'Sin hora';
+  final local = fecha.toLocal();
+  return '${local.hour}:${local.minute.toString().padLeft(2, '0')}';
 }

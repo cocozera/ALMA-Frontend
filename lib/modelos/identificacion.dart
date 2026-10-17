@@ -85,6 +85,28 @@ class Campo {
   }
 }
 
+/// Por que falta un dato del resultado.
+enum MotivoFaltante {
+  noEsta('No está en esta foto', 'no está en esta foto; puede estar en otra cara de la caja'),
+  noRegistrado('No está en el registro', 'se leyó, pero no está en el registro de medicamentos'),
+  dudoso('Se leyó poco claro', 'no se leyó con claridad'),
+  desconocido('No se pudo leer', 'no se pudo leer');
+
+  const MotivoFaltante(this.texto, this.hablado);
+
+  final String texto;
+
+  /// Lo que dice el lector de pantalla despues del nombre del dato.
+  final String hablado;
+
+  static MotivoFaltante desde(String? clave) => switch (clave) {
+        'no_esta' => noEsta,
+        'no_registrado' => noRegistrado,
+        'dudoso' => dudoso,
+        _ => desconocido,
+      };
+}
+
 class Identificacion {
   const Identificacion({
     required this.confiable,
@@ -100,6 +122,7 @@ class Identificacion {
     this.textoOcr = '',
     this.confianzaOcr = 0,
     this.escaneoId,
+    this.faltantes = const {},
   })  : _estadoRecibido = estado,
         _tituloRecibido = tituloEstado;
 
@@ -131,6 +154,12 @@ class Identificacion {
   final double confianzaOcr;
 
   final int? escaneoId;
+
+  /// Motivo de cada dato que falta, segun el backend.
+  final Map<String, MotivoFaltante> faltantes;
+
+  MotivoFaltante motivo(String tipo) =>
+      faltantes[tipo] ?? MotivoFaltante.desconocido;
 
   bool get hayDatos =>
       marca?.valor != null || droga?.valor != null || dosis?.valor != null;
@@ -168,6 +197,11 @@ class Identificacion {
       textoOcr: json['texto_ocr'] as String? ?? '',
       confianzaOcr: (json['confianza_ocr'] as num?)?.toDouble() ?? 0,
       escaneoId: json['escaneo_id'] as int?,
+      faltantes: {
+        for (final MapEntry(:key, :value)
+            in (json['faltantes'] as Map<String, dynamic>? ?? const {}).entries)
+          key: MotivoFaltante.desde(value as String?),
+      },
     );
   }
 }
