@@ -32,8 +32,6 @@ class ColoresAlma {
 
   static const Color franja = Color(0xFFEAF7FB);
 
-  static const Color cyan = Color(0xFF00B4D8);
-
   static const Color cyanIcono = Color(0xFF0096C7);
 
   static const Color cyanClaro = Color(0xFF90E0EF);
