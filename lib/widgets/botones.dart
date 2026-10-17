@@ -156,49 +156,6 @@ class BotonAlma extends StatelessWidget {
   }
 }
 
-/// Boton redondo con icono.
-class BotonCircular extends StatelessWidget {
-  const BotonCircular({
-    super.key,
-    required this.icono,
-    required this.onPressed,
-    required this.semantica,
-    this.medida = 56,
-  });
-
-  final IconData icono;
-  final VoidCallback? onPressed;
-
-  final String semantica;
-
-  final double medida;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      enabled: onPressed != null,
-      label: semantica,
-      excludeSemantics: true,
-      child: SizedBox(
-        width: medida,
-        height: medida,
-        child: ElevatedButton(
-          onPressed: onPressed,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: ColoresAlma.azul,
-            foregroundColor: ColoresAlma.blanco,
-            elevation: 0,
-            padding: EdgeInsets.zero,
-            shape: const CircleBorder(),
-          ),
-          child: Icon(icono, size: medida * 0.46),
-        ),
-      ),
-    );
-  }
-}
-
 /// Circulo de color con icono.
 class InsigniaIcono extends StatelessWidget {
   const InsigniaIcono({

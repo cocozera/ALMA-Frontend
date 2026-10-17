@@ -447,7 +447,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _procesando ? 'Leyendo el envase' : 'Buscando el envase',
+                    _procesando ? 'Leyendo…' : 'Buscando…',
                     style: EstilosAlma.tituloPantalla,
                   ),
                   const SizedBox(height: 4),

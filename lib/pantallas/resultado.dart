@@ -150,18 +150,21 @@ class _PantallaResultadoState extends State<PantallaResultado> {
                     _TarjetaCampo(
                       etiqueta: 'Nombre',
                       campo: id.marca,
+                      motivo: id.motivo('marca'),
                       estiloValor: EstilosAlma.valorGrande,
                     ),
                     const SizedBox(height: MedidasAlma.separacion),
                     _TarjetaCampo(
                       etiqueta: 'Principio activo',
                       campo: id.droga,
+                      motivo: id.motivo('droga'),
                       estiloValor: EstilosAlma.valorMedio,
                     ),
                     const SizedBox(height: MedidasAlma.separacion),
                     _TarjetaCampo(
                       etiqueta: 'Dosis',
                       campo: id.dosis,
+                      motivo: id.motivo('dosis'),
                       estiloValor: EstilosAlma.valorGrande,
                     ),
                   ],
@@ -276,10 +279,12 @@ class _TarjetaCampo extends StatelessWidget {
     required this.etiqueta,
     required this.campo,
     required this.estiloValor,
+    this.motivo = MotivoFaltante.desconocido,
   });
 
   final String etiqueta;
   final Campo? campo;
+  final MotivoFaltante motivo;
   final TextStyle estiloValor;
 
   @override
@@ -290,7 +295,7 @@ class _TarjetaCampo extends StatelessWidget {
     final descripcion = leido
         ? '$etiqueta: $valor${sinConfirmar ? ', sin confirmar en el registro '
             'oficial' : ''}'
-        : '$etiqueta: no se pudo leer';
+        : '$etiqueta: ${motivo.hablado}';
 
     return Semantics(
       label: descripcion,
@@ -302,7 +307,7 @@ class _TarjetaCampo extends StatelessWidget {
             Text(etiqueta, style: EstilosAlma.etiqueta),
             const SizedBox(height: 2),
             Text(
-              leido ? valor : 'No se pudo leer',
+              leido ? valor : motivo.texto,
               style: leido
                   ? estiloValor
                   : EstilosAlma.valorMedio.copyWith(

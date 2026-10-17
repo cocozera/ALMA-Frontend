@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:alma_frontend/modelos/identificacion.dart';
+import 'package:alma_frontend/pantallas/resultado.dart';
 import 'package:alma_frontend/servicios/voz.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Respuestas reales del backend.
@@ -81,6 +83,51 @@ void main() {
     expect(id.nivel, NivelLectura.insuficiente);
     expect(id.hayDatos, isFalse);
     expect(textoDeResultado(id), contains('No pude leer el envase'));
+  });
+
+  test('cada dato que falta trae su motivo', () {
+    final id = desde('''
+    {
+      "confiable": false, "nivel": "parcial",
+      "mensaje": "Es eletriptan 40 miligramos. Leí la marca, pero no figura en el registro.",
+      "marca": {"valor": null, "confianza": 0.3, "verificado": false},
+      "droga": {"valor": "eletriptan", "confianza": 0.9, "verificado": true},
+      "dosis": null,
+      "alertas": ["x"], "advertencias": [],
+      "faltantes": {"marca": "no_registrado", "dosis": "no_esta"}
+    }''');
+    expect(id.motivo('marca'), MotivoFaltante.noRegistrado);
+    expect(id.motivo('dosis'), MotivoFaltante.noEsta);
+    expect(id.motivo('droga'), MotivoFaltante.desconocido);
+  });
+
+  test('sin motivos del backend se dice como antes', () {
+    expect(MotivoFaltante.desde(null).texto, 'No se pudo leer');
+    expect(MotivoFaltante.desde('otro'), MotivoFaltante.desconocido);
+  });
+
+  testWidgets('la tarjeta muestra el motivo y TalkBack lo lee', (tester) async {
+    voz = VozMuda();
+    lector = LectorMudo();
+    final manejador = tester.ensureSemantics();
+    await tester.pumpWidget(MaterialApp(
+      home: PantallaResultado(
+        identificacion: desde('''
+        {
+          "confiable": false, "nivel": "parcial", "mensaje": "",
+          "marca": {"valor": null, "confianza": 0.3, "verificado": false},
+          "droga": {"valor": "eletriptan", "confianza": 0.9, "verificado": true},
+          "dosis": null, "alertas": ["x"], "advertencias": [],
+          "faltantes": {"marca": "no_registrado", "dosis": "no_esta"}
+        }'''),
+      ),
+    ));
+    await tester.pump();
+    expect(find.text('No está en el registro'), findsOneWidget);
+    expect(find.text('No está en esta foto'), findsOneWidget);
+    expect(find.semantics.byLabel(RegExp('^Dosis: no está en esta foto; puede estar en otra cara')),
+        findsOne);
+    manejador.dispose();
   });
 
   test('respuesta del backend anterior: sin nivel, mensaje ni advertencias', () {
