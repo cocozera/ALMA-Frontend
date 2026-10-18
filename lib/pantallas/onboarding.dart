@@ -80,7 +80,7 @@ class _PantallaOnboardingState extends State<PantallaOnboarding> {
         (
           ' medicamentos.\n\nNo indica dosis ni tratamiento, y no reemplaza '
               'la consulta con un profesional de la salud. Usa inteligencia '
-              'artificial y puede equivocarse: ante la duda, confirmalo.',
+              'artificial y puede equivocarse. Ante la duda, confirmalo.',
           false,
         ),
       ],
