@@ -168,6 +168,8 @@ void main() {
     final foto = camara.pasos.indexOf('foto');
     expect(foto, greaterThanOrEqualTo(0));
     expect(camara.pasos.elementAt(foto + 1), 'congelar');
+    // Trabar el foco antes de la foto tardaba segundos en telefonos economicos.
+    expect(camara.pasos.take(foto), isNot(contains('foco ${FocusMode.locked}')));
     expect(camara.pasos, contains('reanudar'));
     expect(camara.pasos.indexOf('reanudar'), greaterThan(foto));
     expect(muda.dicho, contains(fraseFotoSacada));

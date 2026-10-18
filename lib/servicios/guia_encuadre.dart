@@ -23,7 +23,7 @@ class Indicacion {
 const String fraseSinTexto = 'No veo la caja todavía.';
 const String fraseLejos = 'Acercá un poco.';
 const String fraseCerca = 'Alejá un poco.';
-const String fraseBien = 'Bien. Saco la foto.';
+const String fraseBien = 'Quieto.';
 
 /// Decide el encuadre segun los recuadros de texto reconocidos.
 Encuadre evaluarEncuadre(List<(Rect, String)> bloques, Size imagen) {
