@@ -10,8 +10,13 @@ import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/campo_texto.dart';
 import '../widgets/tarjeta.dart';
+import 'condiciones.dart';
 import 'confirmar_email.dart';
 import 'login.dart';
+
+const String textoAceptarCondiciones =
+    'Al crear la cuenta se guardan tus datos. Para más información, '
+    'consultá las condiciones de uso.';
 
 const String textoCorregirEmail =
     'Se borró la cuenta. Corregí el email y tocá Crear cuenta de nuevo.';
@@ -72,8 +77,9 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
     anunciar(
       context,
       'Crear cuenta. Cuatro campos: nombre, apellido, email y contraseña de '
-      'al menos 6 letras. ${problema ?? 'Está todo completo, podés crear la '
-          'cuenta.'}',
+      'al menos 6 letras. $textoAceptarCondiciones '
+      '${problema ?? 'Está todo completo, podés crear la '
+              'cuenta.'}',
     );
   }
 
@@ -183,6 +189,8 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
                     oculto: true,
                     onEnviar: _enviando ? null : _crear,
                   ),
+                  const SizedBox(height: MedidasAlma.separacion),
+                  const EnlaceCondiciones(textoAceptarCondiciones),
                 ],
               ),
             ),
@@ -200,7 +208,9 @@ class _PantallaCrearCuentaState extends State<PantallaCrearCuenta> {
                     icono: Icons.check,
                     estilo: EstiloBoton.afirmativo,
                     onPressed: _enviando ? null : _crear,
-                    semantica: 'Crear cuenta con los datos ingresados.',
+                    semantica:
+                        'Crear cuenta con los datos ingresados. '
+                        '$textoAceptarCondiciones',
                   ),
                   const SizedBox(height: MedidasAlma.separacion),
                   BotonAlma(
