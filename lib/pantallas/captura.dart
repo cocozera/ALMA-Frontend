@@ -28,7 +28,10 @@ bool _guiaCompletaDicha = false;
 @visibleForTesting
 void reiniciarGuiaCamara() => _guiaCompletaDicha = false;
 
-const String fraseFotoSacada = 'Listo, saqué la foto. Leyendo el envase.';
+const String fraseFotoSacada = 'Listo, leyendo el envase.';
+
+/// Lo maximo que se espera al foco antes de la foto.
+const Duration esperaFoco = Duration(milliseconds: 800);
 
 /// Cada cuanto vuelve a enfocar sola mientras ve texto.
 const Duration intervaloEnfoque = Duration(milliseconds: 2500);
@@ -257,14 +260,11 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     _herramienta(prender ? 'Linterna prendida' : 'Linterna apagada');
   }
 
-  /// Fija enfoque y luz antes de disparar.
-  Future<void> _fijarParaLaToma(CameraController c) async {
+  /// Enfoca en el centro sin trabar nada y sin esperar mas que esperaFoco.
+  Future<void> _enfocarParaLaToma(CameraController c) async {
+    if (!c.value.focusPointSupported) return;
     final punto = _puntoFoco ?? const Offset(0.5, 0.5);
-    await _probar(() => c.setFocusMode(FocusMode.auto));
-    if (c.value.focusPointSupported) await _probar(() => c.setFocusPoint(punto));
-    await Future<void>.delayed(const Duration(milliseconds: 400));
-    await _probar(() => c.setFocusMode(FocusMode.locked));
-    await _probar(() => c.setExposureMode(ExposureMode.locked));
+    await _probar(() => c.setFocusPoint(punto).timeout(esperaFoco));
   }
 
   /// Arranca la guia de encuadre.
@@ -361,7 +361,7 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
     if (camara == null || _procesando) return;
     setState(() => _procesando = true);
     await _frenarGuia(camara);
-    await _fijarParaLaToma(camara);
+    await _enfocarParaLaToma(camara);
     await HapticFeedback.mediumImpact();
     try {
       final foto = await camara.takePicture();
@@ -418,8 +418,6 @@ class _PantallaCapturaState extends State<PantallaCaptura> {
       final c = _camara;
       if (c != null) {
         if (c.value.isPreviewPaused) await _probar(c.resumePreview);
-        await _probar(() => c.setFocusMode(FocusMode.auto));
-        await _probar(() => c.setExposureMode(ExposureMode.auto));
         if (_guiaActiva) await _arrancarGuia(c);
       }
       if (mounted) {
