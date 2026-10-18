@@ -6,6 +6,7 @@ import '../servicios/actualizacion.dart';
 import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import 'captura.dart';
+import 'condiciones.dart';
 import 'confirmar_email.dart';
 import 'crear_cuenta.dart';
 import 'cuenta.dart';
@@ -178,6 +179,22 @@ class _PantallaInicioState extends State<PantallaInicio> {
                 ),
                 semantica: 'Ver los avisos de nuevo. Para qué sirve ALMA y '
                     'cómo usa la cámara.',
+              ),
+              const SizedBox(height: 8),
+              BotonAlma(
+                texto: 'Condiciones de uso',
+                icono: Icons.description_outlined,
+                estilo: EstiloBoton.secundarioOscuro,
+                forma: FormaBoton.filaCentrada,
+                alto: 52,
+                estiloTexto: EstilosAlma.botonMini,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const PantallaCondiciones(),
+                  ),
+                ),
+                semantica: 'Condiciones de uso. Qué guarda ALMA y tus '
+                    'derechos.',
               ),
             ],
           ),
