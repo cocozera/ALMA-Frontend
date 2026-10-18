@@ -5,7 +5,11 @@ import '../diseno/tema.dart';
 import '../servicios/voz.dart';
 import '../widgets/botones.dart';
 import '../widgets/tarjeta.dart';
+import 'condiciones.dart';
 import 'inicio.dart';
+
+const String textoAceptarAlSeguir =
+    'Al seguir, aceptás las condiciones de uso.';
 
 /// Paso del onboarding.
 class _Paso {
@@ -15,6 +19,7 @@ class _Paso {
     required this.tramos,
     required this.accion,
     required this.iconoAccion,
+    this.conCondiciones = false,
   });
 
   final String titulo;
@@ -26,7 +31,13 @@ class _Paso {
   final String accion;
   final IconData iconoAccion;
 
-  String get textoPlano => tramos.map((t) => t.$1).join();
+  /// Seguir desde este aviso es aceptar las condiciones de uso.
+  final bool conCondiciones;
+
+  String get textoPlano => [
+    tramos.map((t) => t.$1).join(),
+    if (conCondiciones) textoAceptarAlSeguir,
+  ].join(' ');
 }
 
 /// Avisos iniciales antes de escanear.
@@ -51,8 +62,7 @@ class PantallaOnboarding extends StatefulWidget {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_claveVisto, true);
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 
   @override
@@ -69,12 +79,14 @@ class _PantallaOnboardingState extends State<PantallaOnboarding> {
         ('identificar', true),
         (
           ' medicamentos.\n\nNo indica dosis ni tratamiento, y no reemplaza '
-              'la consulta con un profesional de la salud.',
+              'la consulta con un profesional de la salud. Usa inteligencia '
+              'artificial y puede equivocarse: ante la duda, confirmalo.',
           false,
         ),
       ],
       accion: 'Entendí, seguir',
       iconoAccion: Icons.check,
+      conCondiciones: true,
     ),
     _Paso(
       titulo: 'Permiso de cámara',
@@ -196,6 +208,8 @@ class _PantallaOnboardingState extends State<PantallaOnboarding> {
                   ),
                 ),
               ),
+              if (paso.conCondiciones)
+                const EnlaceCondiciones(textoAceptarAlSeguir),
               const SizedBox(height: MedidasAlma.separacion),
               BotonAlma(
                 texto: 'Escuchar',
@@ -210,6 +224,9 @@ class _PantallaOnboardingState extends State<PantallaOnboarding> {
                 icono: paso.iconoAccion,
                 estilo: EstiloBoton.afirmativo,
                 onPressed: _continuar,
+                semantica: paso.conCondiciones
+                    ? '${paso.accion}. $textoAceptarAlSeguir'
+                    : null,
               ),
             ],
           ),
